@@ -7,10 +7,11 @@ from SPARQLWrapper import (
     TURTLE
     )
 from pathlib import Path
-from typing import Union, Literal
+from typing import Optional
+from src.disk_store import DiskStore
 
 
-def load_graph(source: dict) -> Graph:
+def load_graph(source: dict, index_path: Optional[Path] = None) -> Graph:
     """
     Load an RDF graph from a file or a SPARQL endpoint.
 
@@ -25,6 +26,9 @@ def load_graph(source: dict) -> Graph:
             - **file_format** (str, optional): RDF serialization format (e.g., `"turtle"`, `"xml"`).
             - **sparql_endpoint** (str, optional): URL of the SPARQL endpoint 
               (required if type is `"sparql"`).
+        index_path (Path, optional): If given, triples are indexed in a SQLite
+            file at this path instead of being held in memory, so graphs larger
+            than RAM can be built. Any existing file there is replaced.
 
     Returns:
         Graph: An RDFLib `Graph` populated with triples from the specified source.
@@ -49,7 +53,7 @@ def load_graph(source: dict) -> Graph:
         ... }
         >>> g = load_graph(source_sparql)
     """
-    g = Graph()
+    g = Graph(store=DiskStore(index_path)) if index_path else Graph()
     if source["type"] == "file":
         g.parse(str(source["file_path"]), format=source["file_format"])
     elif source["type"] == "sparql":
@@ -62,4 +66,5 @@ def load_graph(source: dict) -> Graph:
         g.parse(data=result, format="turtle")
     else:
         raise ValueError("Unsupported source type. Must be 'file' or 'sparql'.")
+    g.commit()
     return g

@@ -9,7 +9,6 @@ MANIFEST_NAME = ".manifest.json"
 
 
 def hash_templates(templates_dir: Path) -> str:
-    """Fingerprint every template file so a template edit invalidates all entities."""
     digest = hashlib.sha1()
     for path in sorted(Path(templates_dir).glob("**/*.html")):
         stat = path.stat()
@@ -18,7 +17,6 @@ def hash_templates(templates_dir: Path) -> str:
 
 
 def hash_entity(entity, template_hash: str) -> str:
-    """Content hash for one entity: its triples plus the current template fingerprint."""
     digest = hashlib.sha1(template_hash.encode("utf-8"))
     lines = sorted(f"{s} {p} {o}" for s, p, o in entity.subject_triples + entity.object_triples)
     digest.update("\n".join(lines).encode("utf-8"))

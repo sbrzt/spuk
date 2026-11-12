@@ -40,7 +40,8 @@ All generation options live in `config.toml`:
 * `[output]`: output/templates/static/documentation directory paths.
 * `[modelling]`: RDF property used to type entities (`type_property`) and the property path to an entity's display name (`label_path`).
 * `[index]`: overview page content. `cards` lists the number boxes; each `[[index.charts]]` block adds a chart (`stat`, `title`, optional `type`, `label_strip`, `label_case`, and `predicate` for `count_by_object`). In `title`, `{top}` is replaced by the chart's highest-ranked item.
-* `[data_viz]`: chart parameters (e.g. `n_objects`).
+* `[data_viz]`: chart parameters (e.g. `n_objects`) and `max_entity_rows`, the number of statements an entity page lists per direction.
+* `[query]`: `max_file_mb`, the file size above which the query page offers the dataset as a download instead of loading it into the browser.
 * `[theme.colors]`: site palette (`primary`, `link`, `info`, `success`, `warning`, `danger`, `chart`), each a `#rrggbb` hex string.
 * `[theme.hero.*]`: per-page hero: solid color from `theme.colors`, or an image path inside `static/`.
 * `[[predefined_queries]]`: SPARQL presets shown on the query page.
@@ -66,6 +67,17 @@ Starts a dev server with file watching, auto-reload and a limited entity count f
 
 This runs `uv run server.py`, which watches `static/`, `templates/`, `src/` and `documentation/`, rebuilding only what changed, and serves the site with live reload.
 
+## Large graphs
+
+SPUK stays fully static at any size: every entity gets its own `.html`, `.ttl`, `.nt`, `.xml` and `.jsonld` file, so content negotiation keeps working with plain redirect rules (e.g. w3id.org) and no backend.
+
+* **Build memory** does not grow with the number of triples: the graph is indexed in a scratch SQLite file (`.spuk-graph.sqlite`, rebuilt on every run) instead of being held in RAM. What does grow is the list of entity URIs (roughly 1 GB per few million entities) and the memory needed for the single largest entity.
+* **Entities page**: the index is written in chunks (`entities/<n>.json`) that the page fetches on demand. Filtering scans the chunks one after the other and stops at 5,000 matches.
+* **Hub entities** (thousands of statements): the page shows the first `max_entity_rows` statements per direction; the RDF files are always complete. Above 5,000 statements the `.ttl` file is written without prefixes.
+* **Query page**: in-browser SPARQL only works for small files. Above `max_file_mb` the page links to the dump instead; use `type = "sparql"` if an endpoint is available.
+* **Hosting** is the real limit. Each entity costs 5 files and about 15 KB, so GitHub Pages (1 GB per site) holds around 60,000 entities. Beyond that, publish the same `build/` folder on any web server or object storage.
+* **SPARQL sources** are fetched with a single `CONSTRUCT` query, which most endpoints truncate. For a large graph, build from a dump file, ideally N-Triples (`file_format = "nt"`), which is parsed as a stream.
+
 ## Testing
 
 Run the test suite with:
@@ -74,7 +86,7 @@ Run the test suite with:
 uv run pytest
 ```
 
-Tests live under `tests/` and cover the RDF loader, entity model, filesystem helpers, path resolver, and stats collector.
+Tests live under `tests/` and cover the RDF loader, on-disk graph index, entity model, filesystem helpers, path resolver, and stats collector.
 
 ---
 

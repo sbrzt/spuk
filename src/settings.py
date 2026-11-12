@@ -1,7 +1,4 @@
 # src/settings.py
-#
-# Loads config.toml at the project root and exposes it as module-level
-# constants. Edit config.toml, not this file, to change settings.
 
 import tomllib
 from pathlib import Path
@@ -40,6 +37,10 @@ PREDEFINED_QUERIES = _cfg["predefined_queries"]
 
 # --- Data visualization configuration ---
 N_OBJECTS = _cfg["data_viz"]["n_objects"]
+MAX_ENTITY_ROWS = _cfg["data_viz"].get("max_entity_rows", 500)
+
+# --- Query page configuration ---
+QUERY_MAX_FILE_MB = _cfg.get("query", {}).get("max_file_mb", 20)
 
 # --- Entity graph configuration ---
 GRAPH_VIS_OPTIONS = _cfg["graph_vis_options"]

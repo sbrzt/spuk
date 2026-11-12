@@ -25,6 +25,12 @@
       </fieldset>
       </div>
 
+      {% if data_source_too_big %}
+      <div class="notification is-light">
+        This dataset is too large to be queried inside the browser.
+        <a href="{{ data_source }}" download>Download it</a> and query it with a local SPARQL engine.
+      </div>
+      {% else %}
       <div class="field is-horizontal">
         <div class="field-label is-medium">
           <label class="label" for="query-selector">Choose a query...</label>
@@ -58,15 +64,14 @@
         </div>
       </div>
 
-    <!-- Run button -->
     <div class="field">
       <div class="control">
         <button id="run-query" class="button is-warning">Run</button>
       </div>
     </div>
+      {% endif %}
   </div>
 
-    <!-- Results -->
     <div class="box">
       <h2 class="title is-5">Results</h2>
       <div id="query-results" class="table-container" aria-live="polite"></div>
@@ -76,6 +81,7 @@
 </section>
 
 
+{% if not data_source_too_big %}
 <script src="https://cdn.jsdelivr.net/npm/rdfstore@0.9.17/dist/rdfstore_min.min.js"></script>
 <script>
   (function() {
@@ -90,7 +96,6 @@
     let store = null;
     let rdfDataLoaded = false;
 
-    // Initialize rdfstore or empty store for file queries
     function initStore(callback) {
       rdfstore.create(function(err, newStore) {
         if (err) {
@@ -102,7 +107,6 @@
       });
     } 
 
-    // Load RDF data from file
     function loadRdfFile() {
       fetch(dataSource)
         .then(res => {
@@ -115,7 +119,6 @@
               resultsContainer.innerHTML = `<p class="has-text-danger">Error loading RDF file: ${err}</p>`;
             } else {
               rdfDataLoaded = true;
-              // Don't show success message here; clear results on load
               resultsContainer.innerHTML = '';
             }
           });
@@ -125,7 +128,6 @@
         });
     }
 
-    // Run SPARQL query on store or endpoint
     function runQuery() {
       const sparqlQuery = queryTextarea.value.trim();
       if (!sparqlQuery) {
@@ -136,7 +138,6 @@
       resultsContainer.innerHTML = `<p>Running query...</p>`;
 
       if (isEndpoint) {
-        // Query remote SPARQL endpoint
         fetch(dataSource + '?query=' + encodeURIComponent(sparqlQuery), {
           headers: { 'Accept': 'application/sparql-results+json' }
         })
@@ -151,7 +152,6 @@
           resultsContainer.innerHTML = `<p class="has-text-danger">Error querying SPARQL endpoint: ${err}</p>`;
         });
       } else {
-        // Query local RDF store
         if (!rdfDataLoaded) {
           resultsContainer.innerHTML = `<p class="has-text-danger">RDF data not loaded yet.</p>`;
           return;
@@ -167,14 +167,12 @@
       }
     }
 
-    // Display SPARQL JSON results as an HTML table
     function displayResults(results) {
       if (!results) {
         resultsContainer.innerHTML = `<p>No results.</p>`;
         return;
       }
 
-      // Check if results has 'head' and 'results' (endpoint JSON format)
       if (results.head && results.results && results.results.bindings) {
         const vars = results.head.vars;
         const bindings = results.results.bindings;
@@ -205,13 +203,11 @@
         return;
       }
 
-      // Otherwise, assume results is array of bindings from rdfstore-js
       if (Array.isArray(results)) {
         if (results.length === 0) {
           resultsContainer.innerHTML = `<p>No results found.</p>`;
           return;
         }
-        // keys of first object
         const keys = Object.keys(results[0]);
         let table = '<table class="table is-fullwidth is-striped"><thead><tr>';
         keys.forEach(k => { table += `<th>${k}</th>`; });
@@ -232,11 +228,9 @@
         return;
       }
 
-      // Fallback: show JSON stringified
       resultsContainer.innerHTML = `<pre>${escapeHtml(JSON.stringify(results, null, 2))}</pre>`;
     }
 
-    // Escape HTML helper to avoid injection issues
     function escapeHtml(text) {
       return text.replace(/[&<>"']/g, function(m) {
         return ({
@@ -249,14 +243,12 @@
       });
     }
 
-    // Predefined queries select changes textarea
     querySelector.addEventListener('change', function() {
       queryTextarea.value = this.value;
     });
 
     runButton.addEventListener('click', runQuery);
 
-    // Start
     initStore(function() {
       if (!isEndpoint) {
         loadRdfFile();
@@ -264,6 +256,7 @@
     });
   })();
 </script>
+{% endif %}
 
 
 

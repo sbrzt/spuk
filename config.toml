@@ -60,8 +60,18 @@ label_case = "upper"
 # predicate = "http://w3id.org/sche/ma/status"
 # title = "Status Breakdown"
 
+# n_objects: how many items each overview chart ranks.
+# max_entity_rows: an entity page lists at most this many statements per
+# direction (as subject / as object) and draws only those in its graph; the
+# RDF files of the entity always contain every statement. Default 500.
 [data_viz]
 n_objects = 5
+max_entity_rows = 500
+
+# With a file source, the query page loads the whole file into the browser.
+# Above this size (in MB) it offers the file as a download instead. Default 20.
+[query]
+max_file_mb = 20
 
 # --- Theme configuration ---
 # Colors must be a "#rrggbb" hex string: they're converted to the h/s/l

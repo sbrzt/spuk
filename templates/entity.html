@@ -72,6 +72,9 @@
                   {% endfor %}
                 </tbody>
               </table>
+              {% if entity.subject_triple_count > max_rows %}
+              <p class="help">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.subject_triple_count) }} statements. The data formats below hold all of them.</p>
+              {% endif %}
             </div>
           </div>
           {% endif %}
@@ -117,6 +120,9 @@
               {% endfor %}
             </tbody>
           </table>
+              {% if entity.object_triple_count > max_rows %}
+              <p class="help">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.object_triple_count) }} statements. The data formats below hold all of them.</p>
+              {% endif %}
           </div>
           </div>
           {% endif %}

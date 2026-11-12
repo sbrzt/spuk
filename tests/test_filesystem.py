@@ -100,3 +100,39 @@ def test_write_entity_rdf(tmp_path, parsed_graph):
     assert (base_path.with_suffix(".nt")).exists()
     assert (base_path.with_suffix(".xml")).exists()
     assert (base_path.with_suffix(".jsonld")).exists()
+
+def test_write_entities_index_chunks_rows(tmp_path, monkeypatch):
+    import json
+    from src import filesystem
+
+    class Renderer:
+        def render_entities(self):
+            return "<html></html>"
+
+    monkeypatch.setattr(filesystem, "ENTITIES_CHUNK", 2)
+    rows = [[f"http://example.org/{i}", f"{i}/{i}.html", ["http://example.org/A", f"http://example.org/T{i % 2}"], 1, 0, 0, None] for i in range(5)]
+    filesystem.write_entities_index(iter(rows), lambda uri: uri.rsplit("/", 1)[-1], tmp_path, Renderer())
+
+    index = json.loads((tmp_path / "entities/index.json").read_text())
+    assert (index["total"], index["chunk_size"], index["chunks"]) == (5, 2, 3)
+    assert index["types"] == ["http://example.org/A", "http://example.org/T0", "http://example.org/T1"]
+    assert index["labels"] == ["A", "T0", "T1"]
+    chunks = [json.loads((tmp_path / f"entities/{n}.json").read_text()) for n in range(3)]
+    assert [len(chunk) for chunk in chunks] == [2, 2, 1]
+    assert chunks[2][0][:3] == ["http://example.org/4", "4/4.html", [0, 1]]
+    assert (tmp_path / "entities.html").exists()
+
+
+def test_hub_entity_turtle_is_written_without_prefixes(tmp_path, monkeypatch):
+    from src import rdf_serializer
+
+    monkeypatch.setattr(rdf_serializer, "TURTLE_PRETTY_LIMIT", 2)
+    hub = URIRef("http://example.org/hub")
+    subgraph = Graph()
+    for i in range(3):
+        subgraph.add((URIRef(f"http://example.org/{i}/1"), URIRef("http://example.org/type"), hub))
+    RDFSerializer().serialize_entity(hub, subgraph, {"ttl": tmp_path / "hub.ttl"}, subgraph)
+
+    text = (tmp_path / "hub.ttl").read_text()
+    assert "@prefix" not in text
+    assert set(Graph().parse(data=text, format="turtle")) == set(subgraph)

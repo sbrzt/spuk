@@ -72,7 +72,7 @@ def test_collect_graph_stats():
     assert charts[0] == {"stat": "top_classes", "title": "Top class: ex:Entity", "type": "bar", "data": [("ex:Entity", 5)]}
     assert charts[1]["type"] == "line"
     assert dict(charts[1]["data"]) == {"active": 2, "inactive": 1, "published": 1, "archived": 1}
-    assert len(charts) == 2  # chart with no data is dropped
+    assert len(charts) == 2
     with pytest.raises(ValueError):
         build_index_charts(graph, stats, [{"stat": "nope"}])
 

@@ -4,6 +4,9 @@ from pathlib import Path
 from rdflib import Graph, URIRef
 
 
+TURTLE_PRETTY_LIMIT = 5_000
+
+
 class RDFSerializer:
 
     def __init__(self):
@@ -34,6 +37,8 @@ class RDFSerializer:
             "nt": "nt",
             "jsonld": "json-ld"
         }
+        if len(subgraph) > TURTLE_PRETTY_LIMIT:
+            formats["ttl"] = "nt"
         for key, rdf_format in formats.items():
             if key in output_paths:
                 subgraph.serialize(

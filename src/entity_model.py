@@ -1,7 +1,6 @@
 # src/entity_model.py
 
 from rdflib import Graph, URIRef, Literal
-from collections import defaultdict
 from functools import cached_property
 from rdflib import RDF
 from typing import List, Optional, Tuple, Generator, Set
@@ -101,13 +100,10 @@ class Entity:
         return self.get_entity_subgraph().serialize(format="turtle")
 
 
+def get_entity_uris(graph: Graph) -> List[URIRef]:
+    return sorted({s for s in graph.subjects() if isinstance(s, URIRef)})
+
+
 def get_entities(graph: Graph) -> Generator[Entity, None, None]:
-    by_subject = defaultdict(list)
-    by_object = defaultdict(list)
-    for triple in graph:
-        by_subject[triple[0]].append(triple)
-        if isinstance(triple[2], URIRef):
-            by_object[triple[2]].append(triple)
-    for s, triples in by_subject.items():
-        if isinstance(s, URIRef):
-            yield Entity(s, graph, triples, by_object.get(s, []))
+    for uri in get_entity_uris(graph):
+        yield Entity(uri, graph)

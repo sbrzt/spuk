@@ -1,6 +1,7 @@
 # src/html_renderer.py
 
 import os
+import re
 import json
 import colorsys
 import hashlib
@@ -16,7 +17,9 @@ from urllib.parse import urlparse
 from src.settings import (
     GRAPH_VIS_OPTIONS,
     GRAPH_SOURCE,
+    MAX_ENTITY_ROWS,
     PREDEFINED_QUERIES,
+    QUERY_MAX_FILE_MB,
     STATIC_DIR,
     THEME
 )
@@ -67,9 +70,14 @@ class HTMLRenderer:
             GRAPH_SOURCE["sparql_endpoint"] if is_endpoint
             else str(Path(GRAPH_SOURCE["file_path"]).relative_to(STATIC_DIR))
         )
+        too_big = (
+            not is_endpoint
+            and Path(GRAPH_SOURCE["file_path"]).stat().st_size > QUERY_MAX_FILE_MB * 1024 * 1024
+        )
         return self.env.get_template("query.html").render(
             title="Query Interface",
             data_source=data_source,
+            data_source_too_big=too_big,
             data_source_is_endpoint=is_endpoint,
             queries=PREDEFINED_QUERIES,
             base_url="",
@@ -81,21 +89,23 @@ class HTMLRenderer:
         current_path = self.site_root / entity.render_path
         base_url = self._compute_base_url(entity.render_path)
         shorten = make_shortener(entity.graph)
-        graph_data = self._get_entity_graph_data(entity.get_entity_subgraph(), shorten)
-        return self.env.get_template("entity.html").render(
+        outgoing = entity.subject_triples[:MAX_ENTITY_ROWS]
+        incoming = entity.object_triples[:MAX_ENTITY_ROWS]
+        graph_data = self._get_entity_graph_data(outgoing + incoming, shorten)
+        html = self.env.get_template("entity.html").render(
             title=f"{entity.uri}",
             entity=entity,
             types=[(t, shorten(t)) for t in entity.types],
             filename=self._compute_internal_value(entity.uri),
             property_object_pairs=self._format_entity_triples(
-                pairs=entity.get_predicates_objects(),
+                pairs=[(p, o) for _, p, o in outgoing],
                 related_uris=related_uris,
                 direction="out",
                 current_path=current_path,
                 shorten=shorten
             ),
             subject_property_pairs=self._format_entity_triples(
-                pairs=entity.get_subjects_predicates(),
+                pairs=[(s, p) for s, p, _ in incoming],
                 related_uris=related_uris,
                 direction="in",
                 current_path=current_path,
@@ -105,8 +115,10 @@ class HTMLRenderer:
             base_url=base_url,
             docs_pages=self.docs_pages,
             graph_data=graph_data,
-            graph_options=GRAPH_VIS_OPTIONS
+            graph_options=GRAPH_VIS_OPTIONS,
+            max_rows=MAX_ENTITY_ROWS
         )
+        return re.sub(r"\n\s+", "\n", html)
 
     def render_entities(self) -> str:
         return self.env.get_template("entities.html").render(
@@ -126,7 +138,7 @@ class HTMLRenderer:
         )
 
     
-    def _get_entity_graph_data(self, graph: Graph, shorten) -> Dict[str, Any]:
+    def _get_entity_graph_data(self, graph, shorten) -> Dict[str, Any]:
         nodes = {}
         edges = []
         for s, p, o in graph:

@@ -38,14 +38,10 @@ main {
     min-width: 0;
 }
 
-/* Bulma's auto grid uses a hard minimum column width (36rem for
-   is-col-min-24), wider than a phone: cap it at the container width. */
 .grid {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bulma-grid-column-min)), 1fr));
 }
 
-/* The documentation dropdown is styled as a .button, whose fixed height
-   and nowrap clip the dropdown items once the menu collapses on touch. */
 @media (max-width: 1023px) {
     .navbar-item.has-dropdown.button {
         display: block;
@@ -62,9 +58,6 @@ main {
     margin-bottom: var(--bulma-block-spacing);
 }
 
-/* Image hero sections: a fixed dark overlay plus forced white, shadowed
-   text keeps the title readable no matter what the configured image looks
-   like, since we can't know its brightness or contrast ahead of time. */
 .hero.has-hero-image {
     position: relative;
     background-size: cover;
@@ -89,8 +82,6 @@ main {
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
 }
 
-/* Entity graph card: sticks in the viewport and holds the graph with no
-   extra space, instead of stretching to match the taller table column. */
 .graph-cell {
     align-self: start;
     position: sticky;
@@ -112,12 +103,11 @@ main {
     width: 100%;
     aspect-ratio: 1 / 1;
 }
-/* Pagination controls are <button>s (keyboard reachable): keep the site font. */
+
 button {
     font-family: inherit;
 }
 
-/* "This" in the entity tables: hover reveals the entity URI. */
 abbr[title] {
     text-decoration: underline dashed;
     cursor: help;

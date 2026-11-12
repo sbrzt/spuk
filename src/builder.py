@@ -11,15 +11,16 @@ from src.settings import (
     INDEX_CARDS,
     INDEX_CHARTS
 )
+from pathlib import Path
 from rdflib import URIRef
 from src.path_resolver import get_entity_output_files
 from src.graph_loader import load_graph
-from src.entity_model import get_entities
+from src.entity_model import Entity, get_entity_uris
 from src.html_renderer import HTMLRenderer
 from src.rdf_serializer import RDFSerializer
-from src.stats_collector import collect_graph_stats, build_index_cards, build_index_charts
+from src.stats_collector import collect_graph_stats, build_index_cards, build_index_charts, make_shortener
 from src.filesystem import (
-    ensure_entity_folder_exists, write_index_html, write_entities_html,
+    ensure_entity_folder_exists, write_index_html, write_entities_index, entity_row,
     write_entity_html, write_entity_rdf, write_query_html,
     copy_static, clean_output_dir, write_documentation_html,
     list_doc_files, doc_title, entity_output_files_exist
@@ -28,12 +29,14 @@ from src.manifest import hash_templates, hash_entity, load_manifest, save_manife
 from tqdm import tqdm
 
 
+GRAPH_INDEX = Path(".spuk-graph.sqlite")
+
 _worker_builder = None
 
 
 def _write_entity(index):
     builder = _worker_builder
-    entity = builder.entities[index]
+    entity = Entity(builder.entities[index], builder.graph)
     new_hash = hash_entity(entity, builder.template_hash)
     uri = str(entity.uri)
     unchanged = (
@@ -42,7 +45,7 @@ def _write_entity(index):
     )
     if not unchanged:
         builder._write_entity(entity)
-    return uri, new_hash
+    return uri, new_hash, entity_row(entity)
 
 
 class SiteBuilder:
@@ -59,13 +62,13 @@ class SiteBuilder:
 
     def load_data(self):
         print("Loading graph...")
-        self.graph = load_graph(GRAPH_SOURCE)
+        self.graph = load_graph(GRAPH_SOURCE, GRAPH_INDEX)
         print("Computing stats...")
         self.stats = collect_graph_stats(self.graph)
         self.index_cards = build_index_cards(self.stats, INDEX_CARDS)
         self.index_charts = build_index_charts(self.graph, self.stats, INDEX_CHARTS)
         print("Indexing entities...")
-        self.entities = list(get_entities(self.graph))
+        self.entities = get_entity_uris(self.graph)
         self._check_path_collisions()
         docs_pages = [
             {"title": doc_title(md_file), "href": f"{md_file.stem}.html"}
@@ -77,18 +80,18 @@ class SiteBuilder:
 
     def _check_path_collisions(self):
         seen = {}
-        for entity in self.entities:
-            path = get_entity_output_files(entity.uri, OUTPUT_DIR)["dir"]
+        for uri in self.entities:
+            path = get_entity_output_files(uri, OUTPUT_DIR)["dir"]
             if path in seen:
-                raise ValueError(f"Output path collision: {seen[path]} and {entity.uri} both map to {path}")
-            seen[path] = entity.uri
+                raise ValueError(f"Output path collision: {seen[path]} and {uri} both map to {path}")
+            seen[path] = uri
 
     def _write_entity(self, entity):
         ensure_entity_folder_exists(entity.uri, OUTPUT_DIR)
         write_entity_html(entity, OUTPUT_DIR, self.renderer)
         write_entity_rdf(entity.uri, OUTPUT_DIR, self.graph, self.serializer, entity.get_entity_subgraph())
 
-    def _write_entities_parallel(self):
+    def _entity_rows(self):
         global _worker_builder
         _worker_builder = self
         self.template_hash = hash_templates(TEMPLATES_DIR)
@@ -97,11 +100,12 @@ class SiteBuilder:
         skipped = 0
         context = multiprocessing.get_context("fork")
         with context.Pool() as pool:
-            results = pool.imap_unordered(_write_entity, range(len(self.entities)), chunksize=200)
-            for uri, new_hash in tqdm(results, total=len(self.entities), desc="Entities", unit="entity"):
+            results = pool.imap(_write_entity, range(len(self.entities)), chunksize=200)
+            for uri, new_hash, row in tqdm(results, total=len(self.entities), desc="Entities", unit="entity"):
                 new_manifest[uri] = new_hash
                 if self.old_manifest.get(uri) == new_hash:
                     skipped += 1
+                yield row
         orphaned = set(self.old_manifest) - set(new_manifest)
         for uri in orphaned:
             entity_dir = get_entity_output_files(URIRef(uri), OUTPUT_DIR)["dir"]
@@ -109,6 +113,12 @@ class SiteBuilder:
                 shutil.rmtree(entity_dir)
         save_manifest(OUTPUT_DIR, new_manifest)
         print(f"Entities: {len(new_manifest) - skipped} rendered, {skipped} unchanged, {len(orphaned)} removed.")
+
+    def _entity_rows_limited(self, limit):
+        for uri in tqdm(self.entities[:limit], desc="Entities", unit="entity"):
+            entity = Entity(uri, self.graph)
+            self._write_entity(entity)
+            yield entity_row(entity)
 
     def build_static(self):
         print("Updating static files...")
@@ -121,18 +131,11 @@ class SiteBuilder:
         write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts)
         write_query_html(OUTPUT_DIR, self.renderer)
         write_documentation_html(DOCUMENTATION_DIR, OUTPUT_DIR, self.renderer)
-        target_entities = self.entities[:limit] if limit else self.entities
-        if limit:
-            for entity in tqdm(target_entities, desc="Entities", unit="entity"):
-                self._write_entity(entity)
-        else:
-            self._write_entities_parallel()
-        if limit:
-            write_entities_html(target_entities, OUTPUT_DIR, self.renderer)
-        else:
-            write_entities_html(self.entities, OUTPUT_DIR, self.renderer)
+        rows = self._entity_rows_limited(limit) if limit else self._entity_rows()
+        write_entities_index(rows, make_shortener(self.graph), OUTPUT_DIR, self.renderer)
+        if not limit:
             copy_static(STATIC_DIR, OUTPUT_DIR)
-    
+
     def run_full_build(self):
         self.load_data()
         self.build_content()

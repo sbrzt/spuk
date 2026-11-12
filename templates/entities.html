@@ -32,9 +32,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   const prev = document.getElementById("entity-prev");
   const next = document.getElementById("entity-next");
 
-  const { types, labels, rows } = await (await fetch("{{ base_url }}entities.json", { cache: "no-cache" })).json();
-  const haystack = rows.map(r => [r[0], r[6] || "", ...r[2].map(i => types[i] + " " + labels[i])].join(" ").toLowerCase());
-  let visible = rows.map((_, i) => i);
+  const MAX_MATCHES = 5000;
+  const MAX_CACHED_CHUNKS = 30;
+  const getJSON = async name => (await fetch(`{{ base_url }}entities/${name}.json`, { cache: "no-cache" })).json();
+  const { total: totalRows, chunk_size: chunkSize, chunks, types, labels } = await getJSON("index");
+  const cache = new Map();
+  function loadChunk(n) {
+    if (!cache.has(n)) {
+      if (cache.size >= MAX_CACHED_CHUNKS) cache.delete(cache.keys().next().value);
+      cache.set(n, getJSON(n));
+    }
+    return cache.get(n);
+  }
+  const haystack = r => [r[0], r[6] || "", ...r[2].map(i => types[i] + " " + labels[i])].join(" ").toLowerCase();
+
+  let query = "";
+  let matches = [];
+  let scanning = false;
+  let run = 0;
   let page = 1;
 
   const el = (tag, cls, text) => {
@@ -84,12 +99,42 @@ document.addEventListener("DOMContentLoaded", async () => {
     return out;
   }
 
-  function render() {
-    const total = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  async function browseRows(start) {
+    const end = Math.min(start + PAGE_SIZE, totalRows);
+    const out = [];
+    for (let c = Math.floor(start / chunkSize); c * chunkSize < end; c++) {
+      const rows = await loadChunk(c);
+      out.push(...rows.slice(Math.max(start - c * chunkSize, 0), end - c * chunkSize));
+    }
+    return out;
+  }
+
+  async function scan() {
+    const mine = ++run;
+    matches = [];
+    scanning = true;
+    for (let c = 0; c < chunks && matches.length < MAX_MATCHES; c++) {
+      const rows = await loadChunk(c);
+      if (mine !== run) return;
+      const pageWasFull = matches.length >= page * PAGE_SIZE;
+      for (const r of rows) if (haystack(r).includes(query)) matches.push(r);
+      render(mine, pageWasFull);
+    }
+    scanning = false;
+    render(mine);
+  }
+
+  async function render(mine = ++run, keepGrid = false) {
+    const count = query ? matches.length : totalRows;
+    const total = Math.max(1, Math.ceil(count / PAGE_SIZE));
     page = Math.min(page, total);
     const start = (page - 1) * PAGE_SIZE;
-    grid.replaceChildren(...visible.slice(start, start + PAGE_SIZE).map(i => card(rows[i])));
-    counter.textContent = `${visible.length} of ${rows.length} entities`;
+    const rows = query ? matches.slice(start, start + PAGE_SIZE) : await browseRows(start);
+    if (mine !== run) return;
+    if (!keepGrid) grid.replaceChildren(...rows.map(card));
+    const more = query && (scanning || count >= MAX_MATCHES) ? "+" : "";
+    counter.textContent = `${count.toLocaleString("en")}${more} of ${totalRows.toLocaleString("en")} entities`
+      + (scanning ? " (searching…)" : more ? " (refine the filter to narrow down)" : "");
     list.replaceChildren(...pageRange(page, total).map(p => {
       const li = el("li");
       if (p === "…") {
@@ -108,15 +153,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     next.toggleAttribute("disabled", page === total);
   }
 
-  const go = p => { page = Math.max(1, p); render(); };
+  const go = p => { page = Math.max(1, p); render(scanning ? run : undefined); };
   list.addEventListener("click", e => { if (e.target.dataset.page) go(+e.target.dataset.page); });
   prev.addEventListener("click", () => go(page - 1));
   next.addEventListener("click", () => go(page + 1));
   filterInput.addEventListener("input", () => {
-    const q = filterInput.value.trim().toLowerCase();
-    visible = [];
-    haystack.forEach((h, i) => { if (!q || h.includes(q)) visible.push(i); });
-    go(1);
+    query = filterInput.value.trim().toLowerCase();
+    page = 1;
+    if (query) scan(); else { scanning = false; render(); }
   });
   render();
 });

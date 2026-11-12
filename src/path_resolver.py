@@ -15,7 +15,7 @@ def uri_to_output_path(uri: URIRef, output_dir: Path) -> Path:
     return output_dir.joinpath(*parts)
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=4096)
 def get_entity_output_files(uri: URIRef, output_dir: Path) -> dict:
     entity_dir = uri_to_output_path(uri, output_dir)
     filename = entity_dir.name

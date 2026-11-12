@@ -17,16 +17,6 @@ lang="en">
                 {% endfor %}
             }
 
-            /* Bulma derives its own <a> text color (including for nav,
-               pagination, and card-footer links) through an internal chain
-               separate from the -h/-s/-l variables above, so it doesn't
-               reliably follow them. Force it directly on every plain link;
-               .button/.tag are excluded since those carry their own
-               semantic is-* color (e.g. a warning button) and already
-               recolor correctly from the variables. Navbar and pagination
-               links are also excluded: they read as regular text, not
-               colored links. !important is needed because some of Bulma's
-               own link selectors outrank this one. */
             a:not(.button, .tag, .skip-link, .navbar-item, .navbar-link, .pagination-link, .pagination-previous, .pagination-next) {
                 color: {{ theme.colors.link }} !important;
             }
@@ -50,7 +40,6 @@ lang="en">
         </main>
         {% include "footer.html" %}
         <script>
-            // Bulma ships no JS: the burger needs its own toggle.
             document.querySelectorAll(".navbar-burger").forEach(burger => {
                 burger.addEventListener("click", () => {
                     const open = burger.classList.toggle("is-active");

@@ -5,10 +5,10 @@ import json
 import shutil
 from pathlib import Path
 from rdflib import URIRef, Graph
-from typing import List
+from itertools import islice
+from typing import Iterable, List
 from src.path_resolver import get_entity_output_files
 from src.html_renderer import HTMLRenderer
-from src.stats_collector import make_shortener
 from src.rdf_serializer import RDFSerializer
 from src.entity_model import Entity
 from src.settings import GRAPH_SOURCE
@@ -53,26 +53,44 @@ def write_query_html(output_dir: Path, renderer: HTMLRenderer) -> None:
     write_html_file(html_content, output_path)
 
 
-def write_entities_html(entities: List[Entity], output_dir: Path, renderer: HTMLRenderer) -> None:
+ENTITIES_CHUNK = 10_000
+
+
+def entity_row(entity: Entity) -> list:
+    return [
+        str(entity.uri),
+        f"{entity.render_path}.html",
+        entity.types,
+        entity.subject_triple_count,
+        entity.object_triple_count,
+        entity.related_entity_count,
+        entity.label,
+    ]
+
+
+def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, renderer: HTMLRenderer) -> None:
     write_html_file(renderer.render_entities(), output_dir / "entities.html")
-    type_ids = {}
-    rows = []
-    for entity in entities:
-        type_idx = [type_ids.setdefault(t, len(type_ids)) for t in entity.types]
-        rows.append([
-            str(entity.uri),
-            f"{entity.render_path}.html",
-            type_idx,
-            entity.subject_triple_count,
-            entity.object_triple_count,
-            entity.related_entity_count,
-            entity.label,
-        ])
-    shorten = make_shortener(entities[0].graph) if entities else str
-    index = {"types": list(type_ids), "labels": [shorten(t) for t in type_ids], "rows": rows}
-    (output_dir / "entities.json").write_text(
-        json.dumps(index, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
+    index_dir = output_dir / "entities"
+    index_dir.mkdir(parents=True, exist_ok=True)
+    dump = lambda data, name: (index_dir / name).write_text(
+        json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
     )
+    type_ids = {}
+    total = chunks = 0
+    rows = iter(rows)
+    while chunk := list(islice(rows, ENTITIES_CHUNK)):
+        for row in chunk:
+            row[2] = [type_ids.setdefault(t, len(type_ids)) for t in row[2]]
+        dump(chunk, f"{chunks}.json")
+        total += len(chunk)
+        chunks += 1
+    dump({
+        "total": total,
+        "chunk_size": ENTITIES_CHUNK,
+        "chunks": chunks,
+        "types": list(type_ids),
+        "labels": [shorten(t) for t in type_ids],
+    }, "index.json")
 
 
 def write_entity_html(entity, output_dir: Path, renderer: HTMLRenderer) -> None:
