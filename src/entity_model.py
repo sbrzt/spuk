@@ -5,7 +5,7 @@ from functools import cached_property
 from rdflib import RDF
 from typing import List, Optional, Tuple, Generator, Set
 from pathlib import Path
-from src.path_resolver import get_entity_output_files
+from src.path_resolver import entity_href, shard_of
 from src.settings import LABEL_PATH
 
 
@@ -59,9 +59,14 @@ class Entity:
     def object_triple_count(self) -> int:
         return len(self.object_triples)
 
-    @cached_property
-    def render_path(self) -> str:
-        return get_entity_output_files(self.uri, Path()).get("html", Path("")).with_suffix("").as_posix()
+    @property
+    def fragment(self) -> str:
+        """Identifies this entity inside its shard's HTML page."""
+        return shard_of(self.uri)[1]
+
+    @property
+    def href(self) -> str:
+        return entity_href(self.uri)
 
     def get_predicates_objects(self) -> List[Tuple]:
         return [(p, o) for (_, p, o) in self.subject_triples]

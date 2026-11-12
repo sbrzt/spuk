@@ -13,7 +13,8 @@ from rdflib.graph import Graph
 from typing import List, Dict, Any
 from src.entity_model import Entity
 from src.stats_collector import make_shortener
-from urllib.parse import urlparse
+from urllib.parse import quote
+from src.path_resolver import entity_href
 from src.settings import (
     GRAPH_VIS_OPTIONS,
     GRAPH_SOURCE,
@@ -84,41 +85,42 @@ class HTMLRenderer:
             docs_pages=self.docs_pages
         )
 
-    def render_entity(self, entity: Entity) -> str:
-        related_uris = set(entity.get_related_entities())
-        current_path = self.site_root / entity.render_path
-        base_url = self._compute_base_url(entity.render_path)
-        shorten = make_shortener(entity.graph)
-        outgoing = entity.subject_triples[:MAX_ENTITY_ROWS]
-        incoming = entity.object_triples[:MAX_ENTITY_ROWS]
-        graph_data = self._get_entity_graph_data(outgoing + incoming, shorten)
+    def render_shard(self, shard: str, entities: List[Entity]) -> str:
+        """One page for all the entities of a shard; CSS shows only the one the URL fragment names."""
+        base_url = "../" * shard.count("/")
+        shorten = make_shortener(entities[0].graph)
         html = self.env.get_template("entity.html").render(
-            title=f"{entity.uri}",
-            entity=entity,
-            types=[(t, shorten(t)) for t in entity.types],
-            filename=self._compute_internal_value(entity.uri),
-            property_object_pairs=self._format_entity_triples(
-                pairs=[(p, o) for _, p, o in outgoing],
-                related_uris=related_uris,
-                direction="out",
-                current_path=current_path,
-                shorten=shorten
-            ),
-            subject_property_pairs=self._format_entity_triples(
-                pairs=[(s, p) for s, p, _ in incoming],
-                related_uris=related_uris,
-                direction="in",
-                current_path=current_path,
-                shorten=shorten
-            ),
-            path=entity.render_path,
+            title=shard,
+            shard=shard,
+            shard_file=quote(shard.rsplit("/", 1)[-1]),
+            entities=[self._entity_context(entity, base_url, shorten) for entity in entities],
             base_url=base_url,
             docs_pages=self.docs_pages,
-            graph_data=graph_data,
             graph_options=GRAPH_VIS_OPTIONS,
             max_rows=MAX_ENTITY_ROWS
         )
+        # ponytail: drops line indentation only (a third of the page), no real
+        # minifier. Fine while entity.html has no <pre>; exclude it if one is added.
         return re.sub(r"\n\s+", "\n", html)
+
+    def _entity_context(self, entity: Entity, base_url: str, shorten) -> Dict[str, Any]:
+        related_uris = set(entity.get_related_entities())
+        # A hub entity can have millions of triples: the page shows the first
+        # MAX_ENTITY_ROWS each way, the RDF files always hold all of them.
+        outgoing = entity.subject_triples[:MAX_ENTITY_ROWS]
+        incoming = entity.object_triples[:MAX_ENTITY_ROWS]
+        return {
+            "entity": entity,
+            "anchor": quote(entity.fragment),
+            "types": [(t, shorten(t)) for t in entity.types],
+            "property_object_pairs": self._format_entity_triples(
+                [(p, o) for _, p, o in outgoing], related_uris, "out", base_url, shorten
+            ),
+            "subject_property_pairs": self._format_entity_triples(
+                [(s, p) for s, p, _ in incoming], related_uris, "in", base_url, shorten
+            ),
+            "graph_data": self._get_entity_graph_data(outgoing + incoming, shorten),
+        }
 
     def render_entities(self) -> str:
         return self.env.get_template("entities.html").render(
@@ -171,9 +173,8 @@ class HTMLRenderer:
         }
 
 
-    def _format_entity_triples(self, pairs, related_uris, direction="out", current_path="", shorten=str):
+    def _format_entity_triples(self, pairs, related_uris, direction, base_url, shorten):
         formatted = []
-        current_dir = current_path.parent
         for a, b in pairs:
             if str(a if direction == "out" else b) == str(RDF.type):
                 continue
@@ -181,13 +182,6 @@ class HTMLRenderer:
             is_uri = isinstance(uri, URIRef)
             uri_str = str(uri)
             is_internal = is_uri and uri in related_uris
-            target_file_path = ""
-            if is_internal:
-                parsed = urlparse(uri_str)
-                path_parts = parsed.path.strip("/").split("/")
-                if path_parts:
-                    target_file_path = self.site_root / Path(*path_parts) / f"{path_parts[-1]}"
-                    target_file_path = os.path.relpath(target_file_path, start=current_dir)
             formatted.append({
                 "property_uri": str(a if direction == "out" else b),
                 "property_label": shorten(a if direction == "out" else b),
@@ -195,22 +189,6 @@ class HTMLRenderer:
                 "value_label": shorten(uri) if is_uri else uri_str,
                 "is_literal": not is_uri,
                 "is_internal": is_internal,
-                "internal_href": target_file_path,
+                "internal_href": base_url + entity_href(uri) if is_internal else "",
             })
         return formatted
-
-    @staticmethod
-    def _compute_base_url(path: str) -> str:
-        if path in ("index.html", "entities.html"):
-            return ""
-        depth = PurePosixPath(path).parent.parts
-        return "../" * len(depth)
-
-    @staticmethod
-    def _compute_internal_value(uri: str) -> str:
-        uri = str(uri)
-        if "#" in uri:
-            return uri.split("#")[-1]
-        elif "/" in uri:
-            return uri.split("/")[-1]
-        return uri

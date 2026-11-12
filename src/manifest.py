@@ -23,6 +23,13 @@ def hash_entity(entity, template_hash: str) -> str:
     return digest.hexdigest()
 
 
+def hash_shard(entities, template_hash: str) -> str:
+    digest = hashlib.sha1()
+    for entity in entities:
+        digest.update(hash_entity(entity, template_hash).encode("utf-8"))
+    return digest.hexdigest()
+
+
 def load_manifest(output_dir: Path) -> Dict[str, str]:
     manifest_path = output_dir / MANIFEST_NAME
     if not manifest_path.exists():

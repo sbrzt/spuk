@@ -4,11 +4,6 @@ import pytest
 from src.settings import TEMPLATES_DIR, OUTPUT_DIR
 from pathlib import Path
 from rdflib import URIRef, Graph
-from src.filesystem import (
-    ensure_entity_folder_exists,
-    write_entity_html,
-    write_entity_rdf
-)
 from src.html_renderer import HTMLRenderer
 from src.rdf_serializer import RDFSerializer
 
@@ -67,39 +62,25 @@ def dummy_entity():
     return DummyEntity(URIRef("https://w3id.org/changes/4/aldrovandi/pip/foo/1"))
 
 
-def test_ensure_entity_folder_exists(tmp_path):
-    uri = URIRef("https://w3id.org/changes/4/aldrovandi/pip/foo/1")
-    output_dir = tmp_path / "docs"
-    entity_path = output_dir / "changes/4/aldrovandi/pip/foo/1"
-    assert not entity_path.exists()
-    result_dir = ensure_entity_folder_exists(uri, output_dir)
-    assert entity_path.exists()
-    assert entity_path.is_dir()
-    assert result_dir == entity_path
+def test_write_shard(tmp_path, parsed_graph):
+    """The entities of one shard end up together in one file per format."""
+    from src.entity_model import Entity
+    from src.filesystem import write_shard
 
-
-'''def test_write_entity_html(tmp_path, dummy_entity):
+    uris = [URIRef(f"https://w3id.org/changes/4/aldrovandi/pip/foo/{n}") for n in (1, 2)]
+    entities = [Entity(uri, parsed_graph) for uri in uris]
     renderer = HTMLRenderer(templates_path=Path(TEMPLATES_DIR), site_root=OUTPUT_DIR)
-    output_dir = tmp_path / "docs"
-    ensure_entity_folder_exists(dummy_entity.uri, output_dir)
-    write_entity_html(dummy_entity, output_dir, renderer)
-    output_file = output_dir / "changes/4/aldrovandi/pip/foo/1/1.html"
-    assert output_file.exists()
-    content = output_file.read_text()
-    assert "[https://w3id.org/changes/4/aldrovandi/pip/foo/1]" in content'''
+    write_shard("changes/4/aldrovandi/pip", entities, tmp_path, renderer, RDFSerializer())
 
+    base = tmp_path / "changes/4/aldrovandi/pip"
+    for extension in ("ttl", "nt", "xml", "jsonld"):
+        assert base.with_suffix(f".{extension}").exists()
+    described = set(Graph().parse(base.with_suffix(".ttl"), format="turtle").subjects())
+    assert described == set(uris)
+    html = base.with_suffix(".html").read_text()
+    assert 'id="foo/1"' in html and 'id="foo/2"' in html
+    assert "Entity foo 1" in html and "Entity foo 2" in html
 
-def test_write_entity_rdf(tmp_path, parsed_graph):
-    uri = URIRef("https://w3id.org/changes/4/aldrovandi/pip/foo/1")
-    serializer = RDFSerializer()
-    output_dir = tmp_path / "docs"
-    ensure_entity_folder_exists(uri, output_dir)
-    write_entity_rdf(uri, output_dir, parsed_graph, serializer)
-    base_path = output_dir / "changes/4/aldrovandi/pip/foo/1/1"
-    assert (base_path.with_suffix(".ttl")).exists()
-    assert (base_path.with_suffix(".nt")).exists()
-    assert (base_path.with_suffix(".xml")).exists()
-    assert (base_path.with_suffix(".jsonld")).exists()
 
 def test_write_entities_index_chunks_rows(tmp_path, monkeypatch):
     import json

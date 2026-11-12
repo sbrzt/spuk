@@ -78,6 +78,32 @@ SPUK stays fully static at any size: every entity gets its own `.html`, `.ttl`, 
 * **Hosting** is the real limit. Each entity costs 5 files and about 15 KB, so GitHub Pages (1 GB per site) holds around 60,000 entities. Beyond that, publish the same `build/` folder on any web server or object storage.
 * **SPARQL sources** are fetched with a single `CONSTRUCT` query, which most endpoints truncate. For a large graph, build from a dump file, ideally N-Triples (`file_format = "nt"`), which is parsed as a stream.
 
+## Shards (prototype)
+
+On this branch entities are not published one by one. Entities whose URIs fall in the same group (a *shard*) share one `.html`, `.ttl`, `.nt`, `.xml` and `.jsonld` file, which cuts the number of published files by the average shard size.
+
+* `[shards] pattern` in `config.toml` is a regular expression over the path of an entity URI, with two groups: the shard and the fragment. By default `https://w3id.org/changes/4/aldrovandi/acr/accademia_carrara/1` lands in `changes/4/aldrovandi/acr.{html,ttl,...}` and is shown at `changes/4/aldrovandi/acr.html#accademia_carrara/1`.
+* The HTML page of a shard contains all its entities and shows only the one named in the URL fragment (CSS `:target`, no JavaScript needed). Without a fragment it lists them.
+* An RDF file of a shard describes all its entities: asking for one entity returns its statements plus those of its shard neighbours.
+* It is a regular expression because that is all a PURL service can evaluate. The build writes the matching redirect rules to `<output_dir>/w3id.htaccess`.
+* The build prints the number of shards and their sizes. How even they are depends on how the URIs are designed.
+
+To see content negotiation at work locally (delete an output directory built by another branch first):
+
+```bash
+uv run main.py
+uv run resolver.py   # port 8001 plays w3id.org, port 8000 the static host
+```
+
+```bash
+E=changes/4/aldrovandi/acr/accademia_carrara/1
+curl -sI http://localhost:8001/$E                             # 303 to acr.html#accademia_carrara/1
+curl -sIL -H "Accept: text/turtle" http://localhost:8001/$E   # 303 to acr.ttl, served as text/turtle
+curl -sL http://localhost:8001/$E.jsonld                      # explicit extension wins over Accept
+```
+
+Or open `http://localhost:8001/changes/4/aldrovandi/acr/accademia_carrara/1` in a browser.
+
 ## Testing
 
 Run the test suite with:

@@ -3,6 +3,23 @@
 
 {% block content %}
 
+  {# A shard page holds several entities. CSS (see style.css) shows the one
+     named by the URL fragment, or this list when there is none. #}
+  <div class="shard-index">
+    {{ render_hero(shard, "Entities in this document", "entity", base_url) }}
+    <section class="section">
+      <ul>
+        {% for e in entities %}
+        <li><a href="#{{ e.anchor }}">{{ e.entity.label or e.entity.uri }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  {% for e in entities %}
+  {% set entity = e.entity %}
+  <article class="entity" id="{{ entity.fragment }}" data-uri="{{ entity.uri }}">
+
   {{ render_hero(entity.uri, "Entity information and formats", "entity", base_url) }}
 
   <section class="section">
@@ -20,14 +37,14 @@
           <div class="block">
             <ion-icon aria-hidden="true" name="cube-outline"></ion-icon>
             <strong>Is a:</strong>
-              {% for type, type_label in types %}
+              {% for type, type_label in e.types %}
               <a href="{{ type }}" target="_blank">
                 {{ type_label }}
               </a>
               {% endfor %}
           </div>
 
-          {% if property_object_pairs %}
+          {% if e.property_object_pairs %}
           <div class="card cell content">
             <div class="card-content">
           <h3 class="title is-3">Is subject of</h3>
@@ -40,7 +57,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  {% for pair in property_object_pairs %}
+                  {% for pair in e.property_object_pairs %}
                   <tr>
                     <td>
                       <abbr title="{{ entity.uri }}">This</abbr>
@@ -56,7 +73,7 @@
                         {{ pair.value }}
                       {% else %}
                         {% if pair.is_internal %}
-                          <a href="{{ pair.internal_href }}.html">
+                          <a href="{{ pair.internal_href }}">
                             {{ pair.value_label }}
                             <ion-icon aria-hidden="true" name="arrow-forward-circle-outline"></ion-icon>
                           </a>
@@ -79,7 +96,7 @@
           </div>
           {% endif %}
 
-          {% if subject_property_pairs %}
+          {% if e.subject_property_pairs %}
           <div class="card cell content">
             <div class="card-content">
           <h3 class="title is-3">Is object of</h3>
@@ -92,11 +109,11 @@
               </tr>
             </thead>
             <tbody>
-              {% for pair in subject_property_pairs %}
+              {% for pair in e.subject_property_pairs %}
               <tr>
                 <td>
                   {% if pair.is_internal %}
-                    <a href="{{ pair.internal_href }}.html">
+                    <a href="{{ pair.internal_href }}">
                       {{ pair.value_label }}
                       <ion-icon aria-hidden="true" name="arrow-forward-circle-outline"></ion-icon>
                     </a>
@@ -130,9 +147,10 @@
           <div class="card cell content">
             <div class="card-content">
           <h3 class="title is-3">Data formats</h3>
+          <p class="help block">Each file describes all {{ entities | length }} entities of this document.</p>
           <div class="field is-grouped is-grouped-multiline block">
             <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ base_path }}{{filename}}.ttl">
+              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.ttl">
                 <span class="tag is-dark">
                   Format
                 </span>
@@ -142,7 +160,7 @@
               </a>
             </div>
             <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ base_path }}{{filename}}.nt">
+              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.nt">
                 <span class="tag is-dark">
                   Format
                 </span>
@@ -152,7 +170,7 @@
               </a>
             </div>
             <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ base_path }}{{filename}}.jsonld">
+              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.jsonld">
                 <span class="tag is-dark">
                   Format
                 </span>
@@ -162,7 +180,7 @@
               </a>
             </div>
             <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ base_path }}{{filename}}.xml">
+              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.xml">
                 <span class="tag is-dark">
                   Format
                 </span>
@@ -177,18 +195,31 @@
         </div>
 
         <div class="cell content graph-cell">
-          <div id="graph" role="img" aria-label="Network graph of this entity and its directly connected entities. The same relations are listed in the tables."></div>
+          <div class="graph" role="img" aria-label="Network graph of this entity and its directly connected entities. The same relations are listed in the tables."></div>
         </div>
       </div>
     </div>
   </section>
 
+  <script type="application/json" class="graph-data">{{ e.graph_data | tojson }}</script>
+  </article>
+  {% endfor %}
+
   <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
   <script>
-    const graphData = {{ graph_data | tojson }};
+    // Draw the graph of the entity in view, once, when it is first shown.
     const options = {{ graph_options | tojson }};
-    const container = document.getElementById('graph');
-    new vis.Network(container, graphData, options);
+    function showEntity() {
+      const entity = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (!entity || !entity.classList.contains("entity")) return;
+      document.title = entity.dataset.uri;
+      if (entity.dataset.drawn) return;
+      entity.dataset.drawn = "1";
+      const data = JSON.parse(entity.querySelector(".graph-data").textContent);
+      new vis.Network(entity.querySelector(".graph"), data, options);
+    }
+    addEventListener("hashchange", showEntity);
+    showEntity();
   </script>
 
 {% endblock %}

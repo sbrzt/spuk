@@ -24,6 +24,11 @@ TEMPLATES_DIR = Path(_output["templates_dir"])
 STATIC_DIR = Path(_output["static_dir"])
 DOCUMENTATION_DIR = Path(_output["documentation_dir"])
 
+# --- Shard configuration ---
+_shards = _cfg.get("shards", {})
+SHARD_PATTERN = _shards.get("pattern", "(.+)/([^/]+/[^/]+)")
+SITE_URL = _shards.get("site_url", "http://localhost:8000/")
+
 # --- Modelling configuration ---
 TYPE_PROPERTY = _cfg["modelling"]["type_property"]
 LABEL_PATH = _cfg["modelling"].get("label_path", [])

@@ -7,7 +7,7 @@ from pathlib import Path
 from rdflib import URIRef, Graph
 from itertools import islice
 from typing import Iterable, List
-from src.path_resolver import get_entity_output_files
+from src.path_resolver import get_shard_output_files
 from src.html_renderer import HTMLRenderer
 from src.rdf_serializer import RDFSerializer
 from src.entity_model import Entity
@@ -25,16 +25,8 @@ def clean_output_dir(output_dir: Path) -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
 
 
-def entity_output_files_exist(uri: URIRef, output_dir: Path) -> bool:
-    paths = get_entity_output_files(uri, output_dir)
-    return all(paths[key].exists() for key in ("html", "ttl", "xml", "nt", "jsonld"))
-
-
-def ensure_entity_folder_exists(uri: URIRef, output_dir: Path) -> Path:
-    paths = get_entity_output_files(uri, output_dir)
-    entity_dir = paths["dir"]
-    entity_dir.mkdir(parents=True, exist_ok=True)
-    return entity_dir
+def shard_output_files_exist(shard: str, output_dir: Path) -> bool:
+    return all(path.exists() for path in get_shard_output_files(shard, output_dir).values())
 
 
 def write_html_file(content: str, output_path: Path) -> None:
@@ -59,7 +51,7 @@ ENTITIES_CHUNK = 10_000
 def entity_row(entity: Entity) -> list:
     return [
         str(entity.uri),
-        f"{entity.render_path}.html",
+        entity.href,
         entity.types,
         entity.subject_triple_count,
         entity.object_triple_count,
@@ -93,25 +85,18 @@ def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, render
     }, "index.json")
 
 
-def write_entity_html(entity, output_dir: Path, renderer: HTMLRenderer) -> None:
-    paths = get_entity_output_files(entity.uri, output_dir)
-    html_content = renderer.render_entity(entity)
-    write_html_file(html_content, paths["html"])
-
-
-def write_entity_rdf(entity_uri: URIRef, output_dir: Path, graph: Graph, serializer: RDFSerializer, subgraph: Graph = None) -> None:
-    paths = get_entity_output_files(entity_uri, output_dir)
-    serializer.serialize_entity(
-        entity_uri=entity_uri,
-        graph=graph,
-        output_paths={
-            "ttl": paths["ttl"],
-            "xml": paths["xml"],
-            "nt": paths["nt"],
-            "jsonld": paths["jsonld"]
-        },
-        subgraph=subgraph
-    )
+def write_shard(shard: str, entities: List[Entity], output_dir: Path, renderer: HTMLRenderer, serializer: RDFSerializer) -> None:
+    """One HTML page and one file per RDF format, holding every entity of the shard."""
+    paths = get_shard_output_files(shard, output_dir)
+    paths["html"].parent.mkdir(parents=True, exist_ok=True)
+    write_html_file(renderer.render_shard(shard, entities), paths.pop("html"))
+    subgraph = Graph(bind_namespaces="none")
+    for prefix, namespace in entities[0].graph.namespaces():
+        subgraph.bind(prefix, namespace, override=False)
+    for entity in entities:
+        for triple in entity.subject_triples + entity.object_triples:
+            subgraph.add(triple)
+    serializer.serialize_entity(None, None, paths, subgraph)
 
 
 RESERVED_PAGES = {"index", "query", "entities"}

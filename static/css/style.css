@@ -99,7 +99,7 @@ main {
     line-height: 0;
 }
 
-.graph-cell #graph {
+.graph-cell .graph {
     width: 100%;
     aspect-ratio: 1 / 1;
 }
@@ -111,4 +111,19 @@ button {
 abbr[title] {
     text-decoration: underline dashed;
     cursor: help;
+}
+
+
+/* A shard page holds several entities: only the one named by the URL
+   fragment is shown. With no fragment, the list of its entities is. */
+.entity {
+    display: none;
+}
+
+.entity:target {
+    display: block;
+}
+
+main:has(.entity:target) .shard-index {
+    display: none;
 }
