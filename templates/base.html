@@ -28,8 +28,8 @@ lang="en">
                 color: var(--site-text-color) !important;
             }
         </style>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+        <script src="{{ base_url }}vendor/chart.umd.min.js"></script>
+        <script src="{{ base_url }}vendor/chartjs-plugin-datalabels.min.js"></script>
     </head>
     <body>
         <a class="skip-link" href="#main">Skip to content</a>
@@ -48,7 +48,6 @@ lang="en">
                 });
             });
         </script>
-        <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
         <script>window.THEME_CHART_COLOR = {{ theme.colors.chart | tojson }};</script>
         <script src="{{ base_url }}js/charts.js?v={{ asset_version }}"></script>
     </body>

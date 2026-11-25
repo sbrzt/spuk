@@ -66,6 +66,10 @@ def test_write_shard(tmp_path, parsed_graph):
     """The entities of one shard end up together in one file per format."""
     from src.entity_model import Entity
     from src.filesystem import write_shard
+    from src.path_resolver import Plan, set_plan
+
+    pattern = r"(.+)/([^/]+/[^/]+)"
+    set_plan(Plan("drop last 2 segment(s)", pattern, pattern, []))
 
     uris = [URIRef(f"https://w3id.org/changes/4/aldrovandi/pip/foo/{n}") for n in (1, 2)]
     entities = [Entity(uri, parsed_graph) for uri in uris]
@@ -80,6 +84,7 @@ def test_write_shard(tmp_path, parsed_graph):
     html = base.with_suffix(".html").read_text()
     assert 'id="foo/1"' in html and 'id="foo/2"' in html
     assert "Entity foo 1" in html and "Entity foo 2" in html
+    set_plan(Plan())
 
 
 def test_write_entities_index_chunks_rows(tmp_path, monkeypatch):

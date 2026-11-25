@@ -26,7 +26,8 @@ DOCUMENTATION_DIR = Path(_output["documentation_dir"])
 
 # --- Shard configuration ---
 _shards = _cfg.get("shards", {})
-SHARD_PATTERN = _shards.get("pattern", "(.+)/([^/]+/[^/]+)")
+ENTITIES_PER_FILE = _shards.get("entities_per_file", 100)
+MAX_EXTRA_RULES = _shards.get("max_extra_rules", 50)
 SITE_URL = _shards.get("site_url", "http://localhost:8000/")
 
 # --- Modelling configuration ---

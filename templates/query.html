@@ -82,7 +82,7 @@
 
 
 {% if not data_source_too_big %}
-<script src="https://cdn.jsdelivr.net/npm/rdfstore@0.9.17/dist/rdfstore_min.min.js"></script>
+<script src="{{ base_url }}vendor/rdfstore_min.min.js"></script>
 <script>
   (function() {
     const dataSourceInput = document.getElementById('data-source');

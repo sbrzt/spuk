@@ -2,6 +2,8 @@
 {% from "_hero.html" import render_hero %}
 
 {% block content %}
+{# Ionicons (MIT, see vendor/licenses/), defined once per page and used with <use>. #}
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-arrow-back-outline" viewBox="0 0 512 512"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M244 400L100 256l144-144M120 256h292"/></symbol><symbol id="i-cube-outline" viewBox="0 0 512 512"><path d="M448 341.37V170.61A32 32 0 00432.11 143l-152-88.46a47.94 47.94 0 00-48.24 0L79.89 143A32 32 0 0064 170.61v170.76A32 32 0 0079.89 369l152 88.46a48 48 0 0048.24 0l152-88.46A32 32 0 00448 341.37z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M69 153.99l187 110 187-110M256 463.99v-200"/></symbol><symbol id="i-open-outline" viewBox="0 0 512 512"><path d="M384 224v184a40 40 0 01-40 40H104a40 40 0 01-40-40V168a40 40 0 0140-40h167.48M336 64h112v112M224 288L440 72" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></symbol><symbol id="i-arrow-forward-circle-outline" viewBox="0 0 512 512"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M262.62 336L342 256l-79.38-80M330.97 256H170"/><path d="M256 448c106 0 192-86 192-192S362 64 256 64 64 150 64 256s86 192 192 192z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/></symbol></svg>
 
   {# A shard page holds several entities. CSS (see style.css) shows the one
      named by the URL fragment, or this list when there is none. #}
@@ -25,7 +27,7 @@
   <section class="section">
     <a class="button block" href="{{ base_url }}entities.html">
       <span class="icon">
-        <ion-icon aria-hidden="true" name="arrow-back-outline"></ion-icon>
+        <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-back-outline"/></svg>
       </span>
       <span>Back to index</span>
     </a>
@@ -35,7 +37,7 @@
         <div class="cell">
           <h2 class="title is-2">Entity information</h2>
           <div class="block">
-            <ion-icon aria-hidden="true" name="cube-outline"></ion-icon>
+            <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-cube-outline"/></svg>
             <strong>Is a:</strong>
               {% for type, type_label in e.types %}
               <a href="{{ type }}" target="_blank">
@@ -65,7 +67,7 @@
                     <td>
                       <a href="{{ pair.property_uri }}" target="_blank">
                         {{ pair.property_label }}
-                        <ion-icon aria-hidden="true" name="open-outline"></ion-icon>
+                        <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
                       </a>
                     </td>
                     <td>
@@ -75,12 +77,12 @@
                         {% if pair.is_internal %}
                           <a href="{{ pair.internal_href }}">
                             {{ pair.value_label }}
-                            <ion-icon aria-hidden="true" name="arrow-forward-circle-outline"></ion-icon>
+                            <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg>
                           </a>
                         {% else %}
                           <a href="{{ pair.value }}" target="_blank" rel="noopener">
                             {{ pair.value_label }}
-                            <ion-icon aria-hidden="true" name="open-outline"></ion-icon>
+                            <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
                           </a>
                         {% endif %}
                       {% endif %}
@@ -115,19 +117,19 @@
                   {% if pair.is_internal %}
                     <a href="{{ pair.internal_href }}">
                       {{ pair.value_label }}
-                      <ion-icon aria-hidden="true" name="arrow-forward-circle-outline"></ion-icon>
+                      <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg>
                     </a>
                   {% else %}
                     <a href="{{ pair.value }}" target="_blank" rel="noopener">
                       {{ pair.value_label }}
-                      <ion-icon aria-hidden="true" name="open-outline"></ion-icon>
+                      <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
                     </a>
                   {% endif %}
                 </td>
                 <td>
                   <a href="{{ pair.property_uri }}" target="_blank">
                     {{ pair.property_label }}
-                    <ion-icon aria-hidden="true" name="open-outline"></ion-icon>
+                    <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
                   </a>
                 </td>
                 <td>
@@ -205,7 +207,7 @@
   </article>
   {% endfor %}
 
-  <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <script src="{{ base_url }}vendor/vis-network.min.js"></script>
   <script>
     // Draw the graph of the entity in view, once, when it is first shown.
     const options = {{ graph_options | tojson }};

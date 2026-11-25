@@ -14,19 +14,19 @@ static_dir = "static"
 documentation_dir = "documentation"
 
 # Entities are not published one by one but in shards: files that each hold a
-# group of entities. `pattern` is a regular expression matched against the whole
-# path of an entity URI (no leading slash), with exactly two groups:
-#   1. the shard: entities with the same value share the same files
-#   2. the fragment: what tells entities of one shard apart
-# The default drops the last two path segments, so that
-#   https://w3id.org/changes/4/aldrovandi/itm/84/ob00/1
-# is published in changes/4/aldrovandi/itm/84.{html,ttl,nt,xml,jsonld}
-# and shown at    changes/4/aldrovandi/itm/84.html#ob00/1
-# The build prints how many shards the pattern produces and how large they get.
-# `site_url` is where the built site is hosted: the redirect rules written to
-# <output_dir>/w3id.htaccess point there.
+# group of entities. SPUK chooses the groups from the entity URIs, so that a
+# PURL service such as w3id.org, which can only rewrite URLs with regular
+# expressions, can send each URI to its shard with a short, fixed set of rules
+# (written to <output_dir>/w3id.htaccess).
+#   entities_per_file  the most entities a shard may hold; 1 = one per entity
+#   max_extra_rules    groups the URIs do not split well enough get extra rules,
+#                      at most this many; past that SPUK chooses bigger groups
+#                      or, at worst, one file per entity
+#   site_url           where the built site is hosted (the redirects point there)
+# The build prints the plan it chose and how large the shards are.
 [shards]
-pattern = "(.+)/([^/]+/[^/]+)"
+entities_per_file = 100
+max_extra_rules = 50
 site_url = "http://localhost:8000/"
 
 [modelling]

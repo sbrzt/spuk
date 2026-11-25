@@ -69,24 +69,30 @@ This runs `uv run server.py`, which watches `static/`, `templates/`, `src/` and 
 
 ## Large graphs
 
-SPUK stays fully static at any size: every entity gets its own `.html`, `.ttl`, `.nt`, `.xml` and `.jsonld` file, so content negotiation keeps working with plain redirect rules (e.g. w3id.org) and no backend.
+SPUK stays fully static at any size: every entity lives in a shard (see below) that has an `.html`, `.ttl`, `.nt`, `.xml` and `.jsonld` file, so content negotiation keeps working with plain redirect rules (e.g. w3id.org) and no backend.
 
 * **Build memory** does not grow with the number of triples: the graph is indexed in a scratch SQLite file (`.spuk-graph.sqlite`, rebuilt on every run) instead of being held in RAM. What does grow is the list of entity URIs (roughly 1 GB per few million entities) and the memory needed for the single largest entity.
 * **Entities page**: the index is written in chunks (`entities/<n>.json`) that the page fetches on demand. Filtering scans the chunks one after the other and stops at 5,000 matches.
 * **Hub entities** (thousands of statements): the page shows the first `max_entity_rows` statements per direction; the RDF files are always complete. Above 5,000 statements the `.ttl` file is written without prefixes.
 * **Query page**: in-browser SPARQL only works for small files. Above `max_file_mb` the page links to the dump instead; use `type = "sparql"` if an endpoint is available.
-* **Hosting** is the real limit. Each entity costs 5 files and about 15 KB, so GitHub Pages (1 GB per site) holds around 60,000 entities. Beyond that, publish the same `build/` folder on any web server or object storage.
+* **Hosting** is the real limit. Each shard costs 5 files, so `entities_per_file` controls the file count; the size in bytes depends on the graph. GitHub Pages accepts sites up to 1 GB. Beyond that, publish the same `build/` folder on any web server or object storage.
 * **SPARQL sources** are fetched with a single `CONSTRUCT` query, which most endpoints truncate. For a large graph, build from a dump file, ideally N-Triples (`file_format = "nt"`), which is parsed as a stream.
+
+## Self-contained output
+
+A built site loads nothing from other servers: Bulma, Chart.js, vis-network, rdfstore-js and the Atkinson Hyperlegible font are vendored in `static/vendor/` with pinned versions, licences and checksums (see `static/vendor/README.md`), and icons are inline SVG. The site keeps working offline, from an archived copy, or if a CDN changes. Only the PURL service that redirects entity URIs (e.g. w3id.org) is external, by design.
 
 ## Shards (prototype)
 
 On this branch entities are not published one by one. Entities whose URIs fall in the same group (a *shard*) share one `.html`, `.ttl`, `.nt`, `.xml` and `.jsonld` file, which cuts the number of published files by the average shard size.
 
-* `[shards] pattern` in `config.toml` is a regular expression over the path of an entity URI, with two groups: the shard and the fragment. By default `https://w3id.org/changes/4/aldrovandi/acr/accademia_carrara/1` lands in `changes/4/aldrovandi/acr.{html,ttl,...}` and is shown at `changes/4/aldrovandi/acr.html#accademia_carrara/1`.
+* `[shards] entities_per_file` in `config.toml` is the most entities one shard may hold (`1` publishes one file set per entity). SPUK groups the entities itself; there is nothing else to configure.
 * The HTML page of a shard contains all its entities and shows only the one named in the URL fragment (CSS `:target`, no JavaScript needed). Without a fragment it lists them.
 * An RDF file of a shard describes all its entities: asking for one entity returns its statements plus those of its shard neighbours.
-* It is a regular expression because that is all a PURL service can evaluate. The build writes the matching redirect rules to `<output_dir>/w3id.htaccess`.
-* The build prints the number of shards and their sizes. How even they are depends on how the URIs are designed.
+* A PURL service such as w3id.org can only rewrite URLs with regular expressions, so a shard must be computable from the URI by a regex. The build tries a fixed family of groupings (drop the last path segments, keep the first characters of a segment, drop trailing digits) and picks the one that fits the URIs best. It writes the redirect rules to `<output_dir>/w3id.htaccess`: a fixed block of about 25 lines, whatever the size of the graph.
+* Groups that the chosen grouping leaves larger than `entities_per_file` are split into alphabetical ranges, at the cost of three extra lines of rules each, up to `max_extra_rules`. When the URIs fit no grouping well, SPUK prefers bigger shards, or one file per entity, over more rules.
+* The build prints the chosen plan and the shard sizes, and saves the plan in `<output_dir>/shards.json`. Extra rules depend on the data: after a rebuild that changes them, the `.htaccess` at the PURL service must be updated. The fixed block only changes when the chosen grouping does.
+* URIs with characters such as spaces, apostrophes or accents, hash URIs (`doc#a`, which share their document's place) and URIs nested in each other (`a/b`, `a/b/c`) are supported.
 
 To see content negotiation at work locally (delete an output directory built by another branch first):
 

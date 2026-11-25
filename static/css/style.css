@@ -1,5 +1,5 @@
-@import "https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css";
-@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+@import "../vendor/bulma.min.css";
+@import "../vendor/fonts/atkinson-hyperlegible.css";
 
 h1:not([class]),
 h2:not([class]) {
@@ -126,4 +126,11 @@ abbr[title] {
 
 main:has(.entity:target) .shard-index {
     display: none;
+}
+
+/* Inline Ionicons (MIT, see vendor/licenses/): sized like the former <ion-icon> element. */
+.ionicon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
 }

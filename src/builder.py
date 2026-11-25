@@ -8,11 +8,13 @@ from src.settings import (
     STATIC_DIR,
     DOCUMENTATION_DIR,
     INDEX_CARDS,
-    INDEX_CHARTS
+    INDEX_CHARTS,
+    ENTITIES_PER_FILE,
+    MAX_EXTRA_RULES
 )
 from collections import defaultdict
 from pathlib import Path
-from src.path_resolver import get_shard_output_files, shard_of
+from src.path_resolver import PLAN_FILE, get_plan, get_shard_output_files, plan_shards, set_plan, shard_of, uri_path
 from src.purl import htaccess
 from src.graph_loader import load_graph
 from src.entity_model import Entity, get_entity_uris
@@ -69,6 +71,7 @@ class SiteBuilder:
         self.index_charts = build_index_charts(self.graph, self.stats, INDEX_CHARTS)
         print("Indexing entities...")
         self.entities = get_entity_uris(self.graph)
+        set_plan(plan_shards((uri_path(uri) for uri in self.entities), ENTITIES_PER_FILE, MAX_EXTRA_RULES))
         self.shards = self._group_into_shards()
         docs_pages = [
             {"title": doc_title(md_file), "href": f"{md_file.stem}.html"}
@@ -79,7 +82,8 @@ class SiteBuilder:
         sizes = sorted(len(uris) for _, uris in self.shards)
         print(f"Data loaded: {len(self.graph)} triples, {len(self.entities)} entities.")
         print(
-            f"Shards: {len(sizes)} (entities per shard: median {sizes[len(sizes) // 2]}, "
+            f"Shards: {len(sizes)} (plan: {get_plan().name}, {len(get_plan().splits)} extra rule(s); "
+            f"entities per shard: median {sizes[len(sizes) // 2]}, "
             f"largest {sizes[-1]} in '{max(self.shards, key=lambda shard: len(shard[1]))[0]}')."
         )
 
@@ -140,6 +144,7 @@ class SiteBuilder:
         write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts)
         write_query_html(OUTPUT_DIR, self.renderer)
         (OUTPUT_DIR / "w3id.htaccess").write_text(htaccess(), encoding="utf-8")
+        (OUTPUT_DIR / PLAN_FILE).write_text(get_plan().to_json(), encoding="utf-8")
         write_documentation_html(DOCUMENTATION_DIR, OUTPUT_DIR, self.renderer)
         rows = self._entity_rows_limited(limit) if limit else self._entity_rows()
         write_entities_index(rows, make_shortener(self.graph), OUTPUT_DIR, self.renderer)

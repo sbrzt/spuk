@@ -1,17 +1,40 @@
 # tests/test_path_resolver.py
 
+import re
+from collections import Counter
 from pathlib import Path
+from urllib.parse import unquote
+import pytest
 from rdflib import URIRef
-from src.path_resolver import entity_href, get_shard_output_files, shard_of
+from src.path_resolver import (
+    Plan, entity_href, get_shard_output_files, plan_shards, set_plan, shard_of, split_path, uri_path
+)
 from src.purl import htaccess, resolve
 
-ENTITY = URIRef("https://w3id.org/changes/4/aldrovandi/pip/foo/1")
+MIXED = (
+    [f"https://example.org/item/{n}" for n in range(1, 2501)]
+    + [f"https://example.org/person/{s}" for s in ("d'este", "zo%C3%AB", "a%20b", "a", "ab", "abc")]
+    + ["https://example.org/a", "https://example.org/a/b", "https://example.org/a/b/c"]
+    + [f"https://example.org/flat/x{n:05d}" for n in range(700)]
+    + ["https://example.org/doc#one", "https://example.org/doc#two"]
+)
 
 
-def test_shard_of():
-    assert shard_of(ENTITY) == ("changes/4/aldrovandi/pip", "foo/1")
-    assert shard_of(URIRef("https://example.org/short")) == ("_root", "short")
-    assert entity_href(ENTITY) == "changes/4/aldrovandi/pip.html#foo/1"
+@pytest.fixture(autouse=True)
+def default_plan():
+    set_plan(Plan())
+    yield
+    set_plan(Plan())
+
+
+def plan_for(uris, per_file=100, max_extra_rules=50):
+    set_plan(plan_shards((uri_path(URIRef(u)) for u in uris), per_file, max_extra_rules))
+
+
+def test_default_is_one_shard_per_entity():
+    uri = URIRef("https://w3id.org/changes/4/aldrovandi/pip/foo/1")
+    assert shard_of(uri) == ("changes/4/aldrovandi/pip/foo/1", "")
+    assert entity_href(uri) == "changes/4/aldrovandi/pip/foo/1.html#"
 
 
 def test_get_shard_output_files():
@@ -20,20 +43,71 @@ def test_get_shard_output_files():
     assert set(files) == {"html", "ttl", "nt", "xml", "jsonld"}
 
 
+def test_shards_respect_the_size_limit_and_keep_entities_apart():
+    plan_for(MIXED)
+    places = [shard_of(URIRef(u)) for u in MIXED]
+    assert len(set(places)) == len(MIXED)
+    sizes = Counter(split_path(uri_path(URIRef(u)))[0] for u in MIXED)
+    assert max(sizes.values()) <= 100
+    assert len(sizes) < len(MIXED) / 10
+
+
+def test_hash_uris_share_their_document():
+    plan_for(MIXED)
+    one, two = shard_of(URIRef("https://example.org/doc#one")), shard_of(URIRef("https://example.org/doc#two"))
+    assert one[0] == two[0] and one[1].endswith("#one") and two[1].endswith("#two")
+
+
+def test_sequential_numbers_need_no_extra_rules():
+    plan_for([f"https://example.org/br/{n}" for n in range(1, 100_001)], per_file=1000)
+    assert "digit" in get_plan_name()
+    assert not get_splits()
+
+
+def test_one_per_file():
+    plan_for(MIXED, per_file=1)
+    assert len({shard_of(URIRef(u))[0] for u in MIXED}) == len(MIXED) - 1  # the two hash URIs share
+
+
+def test_extra_rules_stay_under_the_cap():
+    plan_for(MIXED, per_file=10, max_extra_rules=5)
+    assert len(get_splits()) <= 5
+
+
 def test_purl_redirects_agree_with_the_build():
     """What the PURL service redirects to must be the very files the build writes."""
-    for uri in (ENTITY, URIRef("https://example.org/short"), URIRef("http://example.org/a/b/c/d/e")):
-        path = uri.split("://", 1)[1].split("/", 1)[1]
-        shard, _ = shard_of(uri)
-        assert resolve(path) == entity_href(uri)
-        assert resolve(path, "text/html,application/xhtml+xml") == entity_href(uri)
-        assert resolve(path, "text/turtle") == f"{shard}.ttl"
-        assert resolve(path, "application/ld+json, */*;q=0.1") == f"{shard}.jsonld"
-        assert resolve(path + ".nt", "text/html") == f"{shard}.nt"
-        assert resolve(path + ".html", "text/turtle") == entity_href(uri)
+    plan_for(MIXED)
+    for uri in map(URIRef, MIXED):
+        path = unquote(uri.split("://", 1)[1].split("/", 1)[1].split("#")[0])
+        shard, anchor = shard_of(uri)
+        page = entity_href(uri).split("#")[0]
+        assert resolve(path).split("#")[0] == page
+        assert resolve(path, "text/turtle") == page.replace(".html", ".ttl")
+        assert resolve(path, "application/ld+json, */*;q=0.1") == page.replace(".html", ".jsonld")
+        assert resolve(path + ".nt", "text/html") == page.replace(".html", ".nt")
+        if "#" not in uri:
+            assert resolve(path + ".html", "text/turtle") == entity_href(uri)
 
 
-def test_htaccess_uses_the_shard_pattern():
+def test_htaccess_size_does_not_grow_with_the_graph():
+    plan_for([f"https://example.org/br/{n}" for n in range(1, 1_001)], per_file=100)
+    small = htaccess().count("\n")
+    plan_for([f"https://example.org/br/{n}" for n in range(1, 200_001)], per_file=100)
+    assert htaccess().count("\n") == small < 40
+
+
+def test_htaccess_escapes_literal_prefixes():
+    plan_for(MIXED, per_file=2)
     rules = htaccess()
-    assert "RewriteRule ^(.+)/([^/]+/[^/]+)$ http://localhost:8000/$1.html#$2 [R=303,NE,L]" in rules
-    assert "RewriteRule ^(.+)/([^/]+/[^/]+)\\.(ttl|nt|jsonld|xml)$ http://localhost:8000/$1.$3 [R=303,L]" in rules
+    assert all(ord(ch) < 128 for ch in rules)
+    assert not re.search(r"\^\(\?:[^)]*[ '][^)]*\)", rules)
+
+
+def get_plan_name():
+    from src.path_resolver import get_plan
+    return get_plan().name
+
+
+def get_splits():
+    from src.path_resolver import get_plan
+    return get_plan().splits
