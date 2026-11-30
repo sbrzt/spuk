@@ -193,6 +193,14 @@
           </div>
         </div>
         </div>
+
+          <div class="card cell content">
+            <div class="card-content">
+          <h3 class="title is-3">Cite this entity</h3>
+          <p>{{ e.citation }} <a href="{{ entity.uri }}">{{ entity.uri }}</a><span class="accessed"></span></p>
+          <button class="button is-small copy-citation is-hidden">Copy citation</button>
+        </div>
+        </div>
         </div>
 
         <div class="cell content graph-cell">
@@ -221,6 +229,18 @@
     }
     addEventListener("hashchange", showEntity);
     showEntity();
+
+    // Only the browser knows the date of access. The clipboard needs HTTPS or localhost.
+    const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+    document.querySelectorAll(".accessed").forEach(span => span.textContent = ` (accessed ${today})`);
+    if (navigator.clipboard) document.querySelectorAll(".copy-citation").forEach(button => {
+      button.classList.remove("is-hidden");
+      button.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(button.previousElementSibling.innerText);
+        button.textContent = "Copied";
+        setTimeout(() => button.textContent = "Copy citation", 2000);
+      });
+    });
   </script>
 
 {% endblock %}

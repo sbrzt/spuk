@@ -21,6 +21,8 @@ def hash_entity(entity, template_hash: str) -> str:
     digest = hashlib.sha1(template_hash.encode("utf-8"))
     lines = sorted(f"{s} {p} {o}" for s, p, o in entity.subject_triples + entity.object_triples)
     digest.update("\n".join(lines).encode("utf-8"))
+    # The label may come from triples of other entities.
+    digest.update((entity.label or "").encode("utf-8"))
     return digest.hexdigest()
 
 

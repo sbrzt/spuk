@@ -3,7 +3,7 @@
 # The machine-readable description of the published dataset (VoID).
 
 from rdflib import Graph, Literal, URIRef, RDF
-from rdflib.namespace import DC, DCTERMS, FOAF, VOID
+from rdflib.namespace import DC, DCTERMS, FOAF, OWL, VOID
 from urllib.parse import quote
 from src.settings import DATASET, DUMP_PATH, GRAPH_SOURCE, SITE_URL
 from src.stats_collector import GraphStats
@@ -20,7 +20,7 @@ def void_description(stats: GraphStats) -> Graph:
     site = SITE_URL.rstrip("/") + "/"
     dataset = URIRef(f"{site}{VOID_FILE}#dataset")
     graph = Graph(bind_namespaces="none")
-    for prefix, namespace in (("void", VOID), ("dcterms", DCTERMS), ("dc", DC), ("foaf", FOAF)):
+    for prefix, namespace in (("void", VOID), ("dcterms", DCTERMS), ("dc", DC), ("foaf", FOAF), ("owl", OWL)):
         graph.bind(prefix, namespace)
 
     def add(predicate, value):
@@ -37,6 +37,10 @@ def void_description(stats: GraphStats) -> Graph:
         add(DCTERMS.title, Literal(DATASET["title"]))
     if DATASET["description"]:
         add(DCTERMS.description, Literal(DATASET["description"]))
+    if DATASET["version"]:
+        add(OWL.versionInfo, Literal(DATASET["version"]))
+    if DATASET["date"]:
+        add(DCTERMS.issued, Literal(DATASET["date"]))
     if DATASET["license"]:
         add(DCTERMS.license, URIRef(DATASET["license"]))
     for creator in DATASET["creators"]:

@@ -13,14 +13,20 @@ templates_dir = "templates"
 static_dir = "static"
 documentation_dir = "documentation"
 
-# Describes the published dataset, on the overview page, in the footer and in
-# <output_dir>/void.ttl. Leave a value empty to omit it.
-#   creators  names, or IRIs such as an ORCID
+# Describes the published dataset, on the overview page, in the footer, in the
+# citation of each entity and in <output_dir>/void.ttl. Leave a value empty to
+# omit it.
+#   creators  names, or IRIs such as an ORCID. Citations show them as they are
+#             written here, so prefer names, e.g. "Lovelace, Ada"
+#   version   version of the dataset, e.g. "1.0"
+#   date      publication date of the dataset, without quotes: 2026-12-04
 #   license   IRI of the license of the dataset
 [dataset]
 title = "SPUK demo dataset"
 description = ""
 creators = []
+version = ""
+date = ""
 license = "https://creativecommons.org/licenses/by/4.0/"
 license_label = "CC BY 4.0"
 

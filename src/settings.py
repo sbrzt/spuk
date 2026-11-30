@@ -39,6 +39,8 @@ DATASET = {
     "title": _dataset.get("title", ""),
     "description": _dataset.get("description", ""),
     "creators": _dataset.get("creators", []),
+    "version": _dataset.get("version", ""),
+    "date": _dataset.get("date", ""),
     "license": _dataset.get("license", ""),
     "license_label": _dataset.get("license_label", "") or _dataset.get("license", ""),
 }

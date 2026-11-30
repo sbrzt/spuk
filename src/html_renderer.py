@@ -28,6 +28,17 @@ from src.settings import (
 )
 
 
+def entity_citation(label: str | None, type_label: str | None) -> str:
+    """How to cite an entity, up to its IRI: Creators (Year): Label [type]. In: Dataset, version."""
+    year = f"({str(DATASET['date'])[:4]})" if DATASET["date"] else ""
+    version = f"version {DATASET['version']}" if DATASET["version"] else ""
+    head = " ".join(filter(None, ["; ".join(DATASET["creators"]), year]))
+    title = " ".join(filter(None, [label, f"[{type_label}]" if type_label else ""]))
+    source = ", ".join(filter(None, [DATASET["title"], version]))
+    body = " ".join(f"{part}." for part in (title, source and f"In: {source}") if part)
+    return f"{head}: {body}" if head else body
+
+
 class HTMLRenderer:
 
     def __init__(self, templates_path: Path, site_root: Path, docs_pages: List[Dict[str, str]] = None):
@@ -106,6 +117,7 @@ class HTMLRenderer:
 
     def _entity_context(self, entity: Entity, base_url: str, shorten) -> Dict[str, Any]:
         related_uris = set(entity.get_related_entities())
+        types = [(t, shorten(t)) for t in entity.types]
         # A hub entity can have millions of triples: the page shows the first
         # MAX_ENTITY_ROWS each way, the RDF files always hold all of them.
         outgoing = entity.subject_triples[:MAX_ENTITY_ROWS]
@@ -113,7 +125,8 @@ class HTMLRenderer:
         return {
             "entity": entity,
             "anchor": quote(entity.fragment),
-            "types": [(t, shorten(t)) for t in entity.types],
+            "types": types,
+            "citation": entity_citation(entity.label, types[0][1] if types else None),
             "property_object_pairs": self._format_entity_triples(
                 [(p, o) for _, p, o in outgoing], related_uris, "out", base_url, shorten
             ),

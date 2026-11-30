@@ -177,13 +177,14 @@ def test_entities_are_the_iris_that_have_a_page():
 
 def test_void_description(monkeypatch):
     from rdflib import Literal
-    from rdflib.namespace import DC, DCTERMS, VOID
+    from datetime import date
+    from rdflib.namespace import DC, DCTERMS, OWL, VOID, XSD
     from src import void
 
     monkeypatch.setattr(void, "SITE_URL", "https://example.org/kg")
     monkeypatch.setattr(void, "DUMP_PATH", "data/my graph.nt")
     monkeypatch.setattr(void, "DATASET", {
-        "title": "A graph", "description": "", "license": "",
+        "title": "A graph", "description": "", "license": "", "version": "1.0", "date": date(2026, 12, 4),
         "creators": ["Ada", "https://orcid.org/0000-0000-0000-0000"],
     })
     graph = void.void_description(collect_graph_stats(stats_graph()))
@@ -192,6 +193,8 @@ def test_void_description(monkeypatch):
 
     assert one(DCTERMS.title) == Literal("A graph")
     assert one(DCTERMS.license) is None and one(DCTERMS.description) is None
+    assert one(OWL.versionInfo) == Literal("1.0")
+    assert one(DCTERMS.issued) == Literal("2026-12-04", datatype=XSD.date)
     assert one(DC.creator) == Literal("Ada")
     assert one(DCTERMS.creator) == URIRef("https://orcid.org/0000-0000-0000-0000")
     assert one(VOID.dataDump) == URIRef("https://example.org/kg/data/my%20graph.nt")
