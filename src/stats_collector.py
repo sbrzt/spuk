@@ -1,12 +1,14 @@
 # src/stats_collector.py
 
+import re
 from rdflib import Graph, URIRef, RDF
 from rdflib.namespace import split_uri
 from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Set
-from src.entity_model import TYPE_PROPERTIES
-from src.settings import N_OBJECTS
+from src.settings import CONTROLLED_VOCABULARY_PROPERTIES, N_OBJECTS
+
+CONTROLLED_PROPERTIES = {URIRef(p) for p in CONTROLLED_VOCABULARY_PROPERTIES}
 
 
 @dataclass
@@ -15,25 +17,22 @@ class GraphStats:
     unique_entities: Set[URIRef]
     unique_properties: Set[URIRef]
     unique_classes: Set[URIRef]
-    unique_vocabularies: Set[str]
+    unique_vocabularies: Set[str]  # namespaces of properties, classes and values of CONTROLLED_PROPERTIES
+    schema_vocabularies: Set[str]  # namespaces of properties and classes only
     top_entities: List[tuple]
     top_properties: List[tuple]
     top_classes: List[tuple]
     top_vocabularies: List[tuple]
     property_counts: Counter       # triples per property, rdf:type included
     class_entity_counts: Counter   # entities per class
+    linkset_counts: Counter        # triples per (controlled property, vocabulary outside the graph)
 
 
 def extract_namespace(uri: URIRef) -> str:
-    uri_str = str(uri)
-    try:
-        ns, _ = split_uri(uri)
-        return str(ns)
-    except ValueError:
-        if ":" in uri_str:
-            prefix = uri_str.split(":")[0]
-            return prefix
-        return uri_str
+    # Everything up to the last "/" or "#", as in VoID. A trailing one belongs to
+    # the local name: https://sws.geonames.org/3181928/ is in https://sws.geonames.org/
+    match = re.match(r".*[/#]", str(uri).rstrip("/#"))
+    return match[0] if match else str(uri).split(":")[0]
 
 
 def make_shortener(graph: Graph):
@@ -66,6 +65,7 @@ def collect_graph_stats(graph: Graph) -> GraphStats:
     class_counter = Counter()
     class_entity_counter = Counter()
     model_counter = Counter()
+    controlled_counter = Counter()
     for s, p, o in graph:
         if isinstance(s, URIRef):
             entities.add(s)
@@ -73,13 +73,22 @@ def collect_graph_stats(graph: Graph) -> GraphStats:
         if p == RDF.type:
             classes.add(o)
             class_counter[o] += 1
-            if isinstance(s, URIRef) and isinstance(o, URIRef):
-                class_entity_counter[o] += 1
+            if isinstance(o, URIRef):
+                model_counter[extract_namespace(o)] += 1
+                if isinstance(s, URIRef):
+                    class_entity_counter[o] += 1
         properties.add(p)
         property_counter[p] += 1
         model_counter[extract_namespace(p)] += 1
-        if p in TYPE_PROPERTIES:
-            model_counter[extract_namespace(o)] += 1
+        if p in CONTROLLED_PROPERTIES and isinstance(o, URIRef):
+            controlled_counter[p, o] += 1
+    schema_vocabularies = set(model_counter)
+    linkset_counter = Counter()
+    for (p, term), n in controlled_counter.items():
+        namespace = extract_namespace(term)
+        model_counter[namespace] += n
+        if term not in entities:
+            linkset_counter[p, namespace] += n
     untyped_properties = Counter({p: n for p, n in property_counter.items() if p != RDF.type})
     return GraphStats(
         total_triples=len(graph),
@@ -87,12 +96,14 @@ def collect_graph_stats(graph: Graph) -> GraphStats:
         unique_properties=properties,
         unique_classes=classes,
         unique_vocabularies=set(model_counter.keys()),
+        schema_vocabularies=schema_vocabularies,
         top_entities=shorten_top(graph, entity_counter),
         top_properties=shorten_top(graph, untyped_properties),
         top_classes=shorten_top(graph, class_counter),
         top_vocabularies=shorten_top(graph, model_counter),
         property_counts=property_counter,
         class_entity_counts=class_entity_counter,
+        linkset_counts=linkset_counter,
     )
 
 

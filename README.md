@@ -39,8 +39,8 @@ All generation options live in `config.toml`:
 * `[graph_source]`: RDF input, either a local `file_path` (turtle, etc.) or a `sparql_endpoint`.
 * `[output]`: output/templates/static/documentation directory paths.
 * `[dataset]`: title, description, creators and license of the dataset, shown on the overview page and in the footer (license) and written to `void.ttl`. Empty values are omitted.
-* `[modelling]`: RDF property that types entities in addition to `rdf:type` (`type_property`) and the property path to an entity's display name (`label_path`).
-* `[index]`: overview page content. `cards` lists the number boxes; each `[[index.charts]]` block adds a chart (`stat`, `title`, optional `type`, `label_strip`, `label_case`, and `predicate` for `count_by_object`). In `title`, `{top}` is replaced by the chart's highest-ranked item.
+* `[modelling]`: RDF property that types entities in addition to `rdf:type` (`type_property`), properties whose values are terms of controlled vocabularies such as the Getty AAT (`controlled_vocabulary_properties`), and the property path to an entity's display name (`label_path`).
+* `[index]`: overview page content. `cards` lists the number boxes; each `[[index.charts]]` block adds a chart (`stat`, `title`, optional `type`, `label_strip`, `label_case`, and `predicate` for `count_by_object`). In `title`, `{top}` is replaced by the chart's highest-ranked item. Vocabularies are those whose terms occur as properties, as classes, or as values of `controlled_vocabulary_properties`.
 * `[data_viz]`: chart parameters (e.g. `n_objects`) and `max_entity_rows`, the number of statements an entity page lists per direction.
 * `[query]`: `max_file_mb`, the file size above which the query page offers the dataset as a download instead of loading it into the browser.
 * `[theme.colors]`: site palette (`primary`, `link`, `info`, `success`, `warning`, `danger`, `chart`), each a `#rrggbb` hex string.
@@ -61,7 +61,7 @@ uv run main.py
 The overview page links to two files for reuse:
 
 * the full dataset: the source file if it is inside `static/`, otherwise `dump.nt`, which the build writes (for example from a SPARQL source);
-* `void.ttl`, a [VoID](https://www.w3.org/TR/void/) description of the dataset with its statistics, vocabularies, class and property partitions, license and dump. Its IRIs start with `[shards] site_url`, so set that to the published address.
+* `void.ttl`, a [VoID](https://www.w3.org/TR/void/) description of the dataset with its statistics, vocabularies, class and property partitions, linksets to controlled vocabularies (which VoID keeps apart from the vocabularies that define properties and classes), license and dump. Its IRIs start with `[shards] site_url`, so set that to the published address.
 
 ### Development server
 

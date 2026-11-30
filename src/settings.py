@@ -52,6 +52,7 @@ SITE_URL = _shards.get("site_url", "http://localhost:8000/")
 # --- Modelling configuration ---
 TYPE_PROPERTY = _cfg["modelling"]["type_property"]
 LABEL_PATH = _cfg["modelling"].get("label_path", [])
+CONTROLLED_VOCABULARY_PROPERTIES = _cfg["modelling"].get("controlled_vocabulary_properties", [])
 
 # --- Overview page configuration ---
 INDEX_CARDS = _cfg["index"]["cards"]

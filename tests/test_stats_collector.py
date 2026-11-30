@@ -109,6 +109,66 @@ def stats_graph():
     return graph
 
 
+def test_extract_namespace():
+    from src.stats_collector import extract_namespace
+    for uri, namespace in (
+        ("http://vocab.getty.edu/aat/300386427", "http://vocab.getty.edu/aat/"),
+        ("http://www.w3.org/2000/01/rdf-schema#label", "http://www.w3.org/2000/01/rdf-schema#"),
+        ("https://sws.geonames.org/3181928/", "https://sws.geonames.org/"),
+        ("urn:isbn:123", "urn"),
+    ):
+        assert extract_namespace(URIRef(uri)) == namespace
+
+
+def test_controlled_vocabularies(monkeypatch):
+    from rdflib.namespace import VOID
+    from src import stats_collector, void
+
+    graph = Graph()
+    graph.parse(format="turtle", data="""
+        @prefix ex: <http://example.org/> .
+        @prefix aat: <http://vocab.getty.edu/aat/> .
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        ex:a a ex:Thing ; ex:kind aat:300, <http://example.org/terms/t> ; ex:uses aat:301 .
+        ex:b ex:kind aat:300, "a string" ; ex:other <http://elsewhere.example/x> .
+        <http://example.org/terms/t> rdfs:label "a term described in the graph" .
+    """)
+    monkeypatch.setattr(stats_collector, "CONTROLLED_PROPERTIES", {
+        URIRef("http://example.org/kind"), URIRef("http://example.org/uses"),
+    })
+    stats = collect_graph_stats(graph)
+    assert stats.schema_vocabularies == {
+        "http://example.org/",
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        "http://www.w3.org/2000/01/rdf-schema#",
+    }
+    assert stats.unique_vocabularies == stats.schema_vocabularies | {
+        "http://vocab.getty.edu/aat/", "http://example.org/terms/",
+    }
+    assert dict(stats.top_vocabularies)["aat:"] == 3
+    assert build_index_cards(stats, ["vocabularies"])[0]["value"] == 5
+
+    monkeypatch.setattr(void, "SITE_URL", "https://example.org/kg")
+    description = void.void_description(stats)
+    dataset = URIRef("https://example.org/kg/void.ttl#dataset")
+    assert set(description.objects(dataset, VOID.vocabulary)) == {
+        URIRef("http://example.org/"),
+        URIRef("http://www.w3.org/1999/02/22-rdf-syntax-ns"),
+        URIRef("http://www.w3.org/2000/01/rdf-schema"),
+    }
+    # One linkset per property; a term described in the graph is not a link out of it.
+    linksets = {
+        (description.value(linkset, VOID.linkPredicate),
+         str(description.value(description.value(linkset, VOID.objectsTarget), VOID.uriSpace)),
+         description.value(linkset, VOID.triples).toPython())
+        for linkset in description.objects(dataset, VOID.subset)
+    }
+    assert linksets == {
+        (URIRef("http://example.org/kind"), "http://vocab.getty.edu/aat/", 2),
+        (URIRef("http://example.org/uses"), "http://vocab.getty.edu/aat/", 1),
+    }
+
+
 def test_entities_are_the_iris_that_have_a_page():
     from src.entity_model import get_entity_uris
     graph = stats_graph()

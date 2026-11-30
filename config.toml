@@ -44,11 +44,18 @@ max_extra_rules = 50
 site_url = "http://localhost:8000/"
 
 # type_property: types entities in addition to rdf:type. Its values are shown as
-# types, can be browsed on the entities page and count as vocabulary usage. Set
-# it to rdf:type itself (http://www.w3.org/1999/02/22-rdf-syntax-ns#type) to use
-# only classes.
+# types and can be browsed on the entities page. Set it to rdf:type itself
+# (http://www.w3.org/1999/02/22-rdf-syntax-ns#type) to use only classes.
 [modelling]
-type_property = "http://www.cidoc-crm.org/cidoc-crm/P2_has_type"
+type_property = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
+# Properties whose values are terms of controlled vocabularies (thesauri and other
+# value vocabularies, such as the Getty AAT). The overview page counts these
+# vocabularies together with the ones that define properties and classes;
+# void.ttl describes them apart, as linksets. Leave empty if there are none.
+controlled_vocabulary_properties = [
+    "http://www.cidoc-crm.org/cidoc-crm/P2_has_type",
+    "http://www.cidoc-crm.org/cidoc-crm/P32_used_general_technique",
+]
 # Properties to follow, in order, from an entity to the literal used as its
 # display name on the entities page. Entities with no such literal (or an
 # empty list here) show their URI instead. For a direct label use e.g.

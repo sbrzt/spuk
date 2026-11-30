@@ -45,7 +45,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   const MAX_MATCHES = 5000;
   const MAX_CACHED_CHUNKS = 30;
   const getJSON = async name => (await fetch(`{{ base_url }}entities/${name}.json`, { cache: "no-cache" })).json();
-  const { total: totalRows, chunk_size: chunkSize, chunks, types, labels, counts } = await getJSON("index");
+  let index;
+  try {
+    index = await getJSON("index");
+  } catch (error) {
+    counter.textContent = location.protocol === "file:"
+      ? "Browsers do not load the list of entities from a local file. Serve this folder instead, for example with: python3 -m http.server"
+      : "The list of entities could not be loaded.";
+    throw error;
+  }
+  // `counts` is missing from an index written before class browsing: list the entities without it.
+  const { total: totalRows, chunk_size: chunkSize, chunks, types, labels, counts = [] } = index;
   const cache = new Map();
   function loadChunk(n) {
     if (!cache.has(n)) {
@@ -58,7 +68,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // The filters: free text, and an index into `types` (-1 = any; ?type=<IRI> in the URL).
   let query = "";
-  let type = types.indexOf(new URLSearchParams(location.search).get("type"));
+  let type = counts.length ? types.indexOf(new URLSearchParams(location.search).get("type")) : -1;
   let matches = [];
   let nextChunk = 0;
   let scanning = false;
@@ -193,7 +203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     query = filterInput.value.trim().toLowerCase();
     refilter();
   });
-  [...types.keys()].sort((a, b) => counts[b] - counts[a]).forEach(i => {
+  [...counts.keys()].sort((a, b) => counts[b] - counts[a]).forEach(i => {
     typeSelect.add(new Option(`${labels[i]} (${counts[i].toLocaleString("en")})`, i));
   });
   typeSelect.value = type < 0 ? "" : type;
