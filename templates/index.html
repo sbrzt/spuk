@@ -6,6 +6,26 @@
   {{ render_hero("Overview", "Dataset information and statistics", "index", base_url) }}
 
   <section class="section">
+    <div class="box content">
+      {% if dataset.title %}<h2 class="title is-4">{{ dataset.title }}</h2>{% endif %}
+      {% if dataset.description %}<p>{{ dataset.description }}</p>{% endif %}
+      {% if dataset.creators %}
+      <p>
+        <strong>Created by:</strong>
+        {% for creator in dataset.creators %}
+        {% if creator.startswith(("http://", "https://")) %}<a href="{{ creator }}">{{ creator }}</a>{% else %}{{ creator }}{% endif %}{{ ", " if not loop.last }}
+        {% endfor %}
+      </p>
+      {% endif %}
+      {% if dataset.license %}
+      <p><strong>License:</strong> <a href="{{ dataset.license }}">{{ dataset.license_label }}</a></p>
+      {% endif %}
+      <div class="buttons">
+        <a class="button is-link" href="{{ dump_path | urlencode }}" download>Download the dataset</a>
+        <a class="button" href="void.ttl">Dataset description (VoID)</a>
+      </div>
+    </div>
+
     <div class="grid">
       {% for card in cards %}
       <div class="box cell">

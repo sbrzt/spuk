@@ -2,6 +2,9 @@
 
 import multiprocessing
 from src.settings import (
+    BUILT_DUMP,
+    CONFIG_PATH,
+    DUMP_PATH,
     GRAPH_SOURCE,
     OUTPUT_DIR,
     TEMPLATES_DIR,
@@ -24,8 +27,9 @@ from src.stats_collector import collect_graph_stats, build_index_cards, build_in
 from src.filesystem import (
     write_index_html, write_entities_index, entity_row, write_shard, write_query_html,
     copy_static, clean_output_dir, write_documentation_html,
-    list_doc_files, doc_title, shard_output_files_exist, RESERVED_PAGES
+    list_doc_files, doc_title, shard_output_files_exist, write_dump, RESERVED_PAGES
 )
+from src.void import VOID_FILE, void_description
 from src.manifest import hash_templates, hash_shard, load_manifest, save_manifest
 from tqdm import tqdm
 
@@ -104,7 +108,7 @@ class SiteBuilder:
         """Write every shard in parallel, yielding the entities index row of each entity."""
         global _worker_builder
         _worker_builder = self
-        self.template_hash = hash_templates(TEMPLATES_DIR)
+        self.template_hash = hash_templates(TEMPLATES_DIR, CONFIG_PATH)
         self.old_manifest = load_manifest(OUTPUT_DIR)
         new_manifest = {}
         skipped = 0
@@ -145,6 +149,9 @@ class SiteBuilder:
         write_query_html(OUTPUT_DIR, self.renderer)
         (OUTPUT_DIR / "w3id.htaccess").write_text(htaccess(), encoding="utf-8")
         (OUTPUT_DIR / PLAN_FILE).write_text(get_plan().to_json(), encoding="utf-8")
+        void_description(self.stats).serialize(OUTPUT_DIR / VOID_FILE, format="turtle", encoding="utf-8")
+        if DUMP_PATH == BUILT_DUMP:
+            write_dump(self.graph, OUTPUT_DIR)
         write_documentation_html(DOCUMENTATION_DIR, OUTPUT_DIR, self.renderer)
         rows = self._entity_rows_limited(limit) if limit else self._entity_rows()
         write_entities_index(rows, make_shortener(self.graph), OUTPUT_DIR, self.renderer)

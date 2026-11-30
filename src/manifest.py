@@ -8,8 +8,9 @@ from typing import Dict
 MANIFEST_NAME = ".manifest.json"
 
 
-def hash_templates(templates_dir: Path) -> str:
-    digest = hashlib.sha1()
+def hash_templates(templates_dir: Path, config_path: Path) -> str:
+    """What every page depends on: the templates and the config values they show."""
+    digest = hashlib.sha1(Path(config_path).read_bytes())
     for path in sorted(Path(templates_dir).glob("**/*.html")):
         stat = path.stat()
         digest.update(f"{path.name}:{stat.st_mtime_ns}:{stat.st_size}".encode("utf-8"))

@@ -5,10 +5,8 @@ from rdflib.namespace import split_uri
 from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Set
-from src.settings import (
-    TYPE_PROPERTY,
-    N_OBJECTS
-)
+from src.entity_model import TYPE_PROPERTIES
+from src.settings import N_OBJECTS
 
 
 @dataclass
@@ -22,6 +20,8 @@ class GraphStats:
     top_properties: List[tuple]
     top_classes: List[tuple]
     top_vocabularies: List[tuple]
+    property_counts: Counter       # triples per property, rdf:type included
+    class_entity_counts: Counter   # entities per class
 
 
 def extract_namespace(uri: URIRef) -> str:
@@ -64,23 +64,23 @@ def collect_graph_stats(graph: Graph) -> GraphStats:
     entity_counter = Counter()
     property_counter = Counter()
     class_counter = Counter()
+    class_entity_counter = Counter()
     model_counter = Counter()
     for s, p, o in graph:
         if isinstance(s, URIRef):
             entities.add(s)
             entity_counter[s] += 1
-        if isinstance(o, URIRef) and p != RDF.type:
-            entities.add(o)
         if p == RDF.type:
             classes.add(o)
             class_counter[o] += 1
-            model_counter[extract_namespace(o)] += 1
+            if isinstance(s, URIRef) and isinstance(o, URIRef):
+                class_entity_counter[o] += 1
         properties.add(p)
-        if p != RDF.type:
-            property_counter[p] += 1
+        property_counter[p] += 1
         model_counter[extract_namespace(p)] += 1
-        if p == URIRef(TYPE_PROPERTY):
+        if p in TYPE_PROPERTIES:
             model_counter[extract_namespace(o)] += 1
+    untyped_properties = Counter({p: n for p, n in property_counter.items() if p != RDF.type})
     return GraphStats(
         total_triples=len(graph),
         unique_entities=entities,
@@ -88,9 +88,11 @@ def collect_graph_stats(graph: Graph) -> GraphStats:
         unique_classes=classes,
         unique_vocabularies=set(model_counter.keys()),
         top_entities=shorten_top(graph, entity_counter),
-        top_properties=shorten_top(graph, property_counter),
+        top_properties=shorten_top(graph, untyped_properties),
         top_classes=shorten_top(graph, class_counter),
         top_vocabularies=shorten_top(graph, model_counter),
+        property_counts=property_counter,
+        class_entity_counts=class_entity_counter,
     )
 
 

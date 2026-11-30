@@ -3,9 +3,9 @@
 import tomllib
 from pathlib import Path
 
-_CONFIG_PATH = Path(__file__).parent.parent / "config.toml"
+CONFIG_PATH = Path(__file__).parent.parent / "config.toml"
 
-with open(_CONFIG_PATH, "rb") as _f:
+with open(CONFIG_PATH, "rb") as _f:
     _cfg = tomllib.load(_f)
 
 # --- Graph source configuration ---
@@ -23,6 +23,25 @@ OUTPUT_DIR = Path(_output["output_dir"])
 TEMPLATES_DIR = Path(_output["templates_dir"])
 STATIC_DIR = Path(_output["static_dir"])
 DOCUMENTATION_DIR = Path(_output["documentation_dir"])
+
+# Where the site publishes the full dataset: the source file if it is inside
+# static/, otherwise a dump the build writes.
+BUILT_DUMP = "dump.nt"
+DUMP_PATH = (
+    GRAPH_SOURCE["file_path"].relative_to(STATIC_DIR).as_posix()
+    if GRAPH_SOURCE["type"] == "file" and GRAPH_SOURCE["file_path"].is_relative_to(STATIC_DIR)
+    else BUILT_DUMP
+)
+
+# --- Dataset description ---
+_dataset = _cfg.get("dataset", {})
+DATASET = {
+    "title": _dataset.get("title", ""),
+    "description": _dataset.get("description", ""),
+    "creators": _dataset.get("creators", []),
+    "license": _dataset.get("license", ""),
+    "license_label": _dataset.get("license_label", "") or _dataset.get("license", ""),
+}
 
 # --- Shard configuration ---
 _shards = _cfg.get("shards", {})

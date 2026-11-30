@@ -6,7 +6,10 @@ from rdflib import RDF
 from typing import List, Optional, Tuple, Generator, Set
 from pathlib import Path
 from src.path_resolver import entity_href, shard_of
-from src.settings import LABEL_PATH
+from src.settings import LABEL_PATH, TYPE_PROPERTY
+
+
+TYPE_PROPERTIES = {RDF.type, URIRef(TYPE_PROPERTY)}
 
 
 def follow_path(graph: Graph, start: URIRef, path: List[str]) -> Optional[str]:
@@ -37,7 +40,12 @@ class Entity:
 
     @cached_property
     def types(self) -> List[str]:
-        return [str(o) for (_, p, o) in self.subject_triples if p == RDF.type]
+        # rdf:type first, so that classes come before the values of type_property.
+        typed = sorted(
+            (p != RDF.type, str(o)) for _, p, o in self.subject_triples
+            if p in TYPE_PROPERTIES and isinstance(o, URIRef)
+        )
+        return list(dict.fromkeys(uri for _, uri in typed))
 
     @cached_property
     def label(self) -> Optional[str]:

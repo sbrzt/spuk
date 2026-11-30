@@ -103,6 +103,7 @@ def test_write_entities_index_chunks_rows(tmp_path, monkeypatch):
     assert (index["total"], index["chunk_size"], index["chunks"]) == (5, 2, 3)
     assert index["types"] == ["http://example.org/A", "http://example.org/T0", "http://example.org/T1"]
     assert index["labels"] == ["A", "T0", "T1"]
+    assert index["counts"] == [5, 3, 2]
     chunks = [json.loads((tmp_path / f"entities/{n}.json").read_text()) for n in range(3)]
     assert [len(chunk) for chunk in chunks] == [2, 2, 1]
     assert chunks[2][0][:3] == ["http://example.org/4", "4/4.html", [0, 1]]
@@ -122,3 +123,24 @@ def test_hub_entity_turtle_is_written_without_prefixes(tmp_path, monkeypatch):
     text = (tmp_path / "hub.ttl").read_text()
     assert "@prefix" not in text
     assert set(Graph().parse(data=text, format="turtle")) == set(subgraph)
+
+
+def test_write_dump_holds_every_triple(tmp_path, parsed_graph):
+    from src.disk_store import DiskStore
+    from src.filesystem import write_dump
+
+    graph = Graph(store=DiskStore(tmp_path / "index.sqlite"))
+    for triple in parsed_graph:
+        graph.add(triple)
+    write_dump(graph, tmp_path)
+    assert set(Graph().parse(tmp_path / "dump.nt", format="nt")) == set(parsed_graph)
+
+
+def test_config_change_rebuilds_pages(tmp_path):
+    from src.manifest import hash_templates
+
+    config = tmp_path / "config.toml"
+    config.write_text("a = 1")
+    before = hash_templates(tmp_path, config)
+    config.write_text("a = 2")
+    assert hash_templates(tmp_path, config) != before

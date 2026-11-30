@@ -57,3 +57,18 @@ def test_follow_path(sample_graph):
     assert follow_path(sample_graph, one, [str(EX.relatedTo), str(EX.label)]) == "Entity Two"
     assert follow_path(sample_graph, one, [str(EX.missing)]) is None
     assert follow_path(sample_graph, one, []) is None
+
+
+def test_types_join_classes_and_type_property(sample_graph, monkeypatch):
+    from rdflib import BNode, RDF
+    from src import entity_model
+
+    one = URIRef("https://w3id.org/changes/4/aldrovandi/pip/foo/1")
+    sample_graph.add((one, RDF.type, EX.Thing))
+    sample_graph.add((one, RDF.type, EX.Type))
+    sample_graph.add((one, RDF.type, BNode()))
+    monkeypatch.setattr(entity_model, "TYPE_PROPERTIES", {RDF.type, EX.type})
+    # Classes first; EX.Type is given by both properties but listed once.
+    assert Entity(one, sample_graph).types == [str(EX.Thing), str(EX.Type)]
+    sample_graph.add((one, EX.type, EX.Alpha))
+    assert Entity(one, sample_graph).types == [str(EX.Thing), str(EX.Type), str(EX.Alpha)]

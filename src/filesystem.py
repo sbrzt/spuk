@@ -11,7 +11,7 @@ from src.path_resolver import get_shard_output_files
 from src.html_renderer import HTMLRenderer
 from src.rdf_serializer import RDFSerializer
 from src.entity_model import Entity
-from src.settings import GRAPH_SOURCE
+from src.settings import BUILT_DUMP, GRAPH_SOURCE
 
 
 def clean_output_dir(output_dir: Path) -> None:
@@ -68,11 +68,15 @@ def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, render
         json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
     )
     type_ids = {}
+    counts = []
     total = chunks = 0
     rows = iter(rows)
     while chunk := list(islice(rows, ENTITIES_CHUNK)):
         for row in chunk:
             row[2] = [type_ids.setdefault(t, len(type_ids)) for t in row[2]]
+            counts += [0] * (len(type_ids) - len(counts))
+            for i in row[2]:
+                counts[i] += 1
         dump(chunk, f"{chunks}.json")
         total += len(chunk)
         chunks += 1
@@ -82,6 +86,7 @@ def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, render
         "chunks": chunks,
         "types": list(type_ids),
         "labels": [shorten(t) for t in type_ids],
+        "counts": counts,
     }, "index.json")
 
 
@@ -99,7 +104,11 @@ def write_shard(shard: str, entities: List[Entity], output_dir: Path, renderer: 
     serializer.serialize_entity(None, None, paths, subgraph)
 
 
-RESERVED_PAGES = {"index", "query", "entities"}
+def write_dump(graph: Graph, output_dir: Path) -> None:
+    graph.serialize(destination=output_dir / BUILT_DUMP, format="nt", encoding="utf-8")
+
+
+RESERVED_PAGES = {"index", "query", "entities", "void", "dump"}
 
 
 def doc_title(md_file: Path) -> str:

@@ -7,6 +7,15 @@
 <section class="section">
     <div class="field">
         <div class="control">
+            <div class="select is-fullwidth">
+                <select id="entity-type" aria-label="Browse entities by class or type" autocomplete="off">
+                    <option value="">All classes and types</option>
+                </select>
+            </div>
+        </div>
+    </div>
+    <div class="field">
+        <div class="control">
             <input id="entity-filter" class="input" type="search" aria-label="Filter entities by name, URI or type" placeholder="Filter by name, URI or type" autocomplete="off">
         </div>
         <p class="help" id="entity-count" aria-live="polite"></p>
@@ -27,6 +36,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const PAGE_SIZE = 15;
   const grid = document.getElementById("entities-grid");
   const list = document.getElementById("pagination");
+  const typeSelect = document.getElementById("entity-type");
   const filterInput = document.getElementById("entity-filter");
   const counter = document.getElementById("entity-count");
   const prev = document.getElementById("entity-prev");
@@ -35,7 +45,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const MAX_MATCHES = 5000;
   const MAX_CACHED_CHUNKS = 30;
   const getJSON = async name => (await fetch(`{{ base_url }}entities/${name}.json`, { cache: "no-cache" })).json();
-  const { total: totalRows, chunk_size: chunkSize, chunks, types, labels } = await getJSON("index");
+  const { total: totalRows, chunk_size: chunkSize, chunks, types, labels, counts } = await getJSON("index");
   const cache = new Map();
   function loadChunk(n) {
     if (!cache.has(n)) {
@@ -46,11 +56,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   const haystack = r => [r[0], r[6] || "", ...r[2].map(i => types[i] + " " + labels[i])].join(" ").toLowerCase();
 
+  // The filters: free text, and an index into `types` (-1 = any; ?type=<IRI> in the URL).
   let query = "";
+  let type = types.indexOf(new URLSearchParams(location.search).get("type"));
   let matches = [];
+  let nextChunk = 0;
   let scanning = false;
   let run = 0;
   let page = 1;
+
+  const filtered = () => query !== "" || type >= 0;
+  const isMatch = r => (type < 0 || r[2].includes(type)) && (!query || haystack(r).includes(query));
+  // The index knows how many entities a type has, so without free text it is
+  // enough to read as far as the page in view, and no match is left out.
+  const wanted = () => query ? MAX_MATCHES : Math.min(page * PAGE_SIZE, counts[type]);
 
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -75,7 +94,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const body = c.appendChild(el("div", "card-content is-flex-grow-1"));
     if (label) body.appendChild(el("p", "is-size-7 has-text-grey-dark mb-3", uri));
     const tags = body.appendChild(el("div", "tags"));
-    typeIdx.forEach(i => { tags.appendChild(el("span", "tag", labels[i])).title = types[i]; });
+    typeIdx.forEach(i => {
+      const tag = tags.appendChild(el("a", "tag", labels[i]));
+      tag.title = types[i];
+      tag.href = "?type=" + encodeURIComponent(types[i]);
+    });
     const stats = c.appendChild(el("footer", "card-footer"));
     stats.append(
       stat(asSubject + asObject, "Triples"),
@@ -111,13 +134,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function scan() {
     const mine = ++run;
-    matches = [];
     scanning = true;
-    for (let c = 0; c < chunks && matches.length < MAX_MATCHES; c++) {
-      const rows = await loadChunk(c);
+    while (nextChunk < chunks && matches.length < wanted()) {
+      const rows = await loadChunk(nextChunk);
       if (mine !== run) return;
+      nextChunk++;
       const pageWasFull = matches.length >= page * PAGE_SIZE;
-      for (const r of rows) if (haystack(r).includes(query)) matches.push(r);
+      for (const r of rows) if (isMatch(r)) matches.push(r);
       render(mine, pageWasFull);
     }
     scanning = false;
@@ -125,11 +148,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function render(mine = ++run, keepGrid = false) {
-    const count = query ? matches.length : totalRows;
+    const count = query ? matches.length : type >= 0 ? counts[type] : totalRows;
     const total = Math.max(1, Math.ceil(count / PAGE_SIZE));
     page = Math.min(page, total);
     const start = (page - 1) * PAGE_SIZE;
-    const rows = query ? matches.slice(start, start + PAGE_SIZE) : await browseRows(start);
+    const rows = filtered() ? matches.slice(start, start + PAGE_SIZE) : await browseRows(start);
     if (mine !== run) return;
     if (!keepGrid) grid.replaceChildren(...rows.map(card));
     const more = query && (scanning || count >= MAX_MATCHES) ? "+" : "";
@@ -153,16 +176,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     next.toggleAttribute("disabled", page === total);
   }
 
-  const go = p => { page = Math.max(1, p); render(scanning ? run : undefined); };
+  const go = p => {
+    page = Math.max(1, p);
+    if (filtered() && !scanning) scan(); else render(scanning ? run : undefined);
+  };
+  function refilter() {
+    matches = [];
+    nextChunk = 0;
+    page = 1;
+    if (filtered()) scan(); else { scanning = false; render(); }
+  }
   list.addEventListener("click", e => { if (e.target.dataset.page) go(+e.target.dataset.page); });
   prev.addEventListener("click", () => go(page - 1));
   next.addEventListener("click", () => go(page + 1));
   filterInput.addEventListener("input", () => {
     query = filterInput.value.trim().toLowerCase();
-    page = 1;
-    if (query) scan(); else { scanning = false; render(); }
+    refilter();
   });
-  render();
+  [...types.keys()].sort((a, b) => counts[b] - counts[a]).forEach(i => {
+    typeSelect.add(new Option(`${labels[i]} (${counts[i].toLocaleString("en")})`, i));
+  });
+  typeSelect.value = type < 0 ? "" : type;
+  typeSelect.addEventListener("change", () => {
+    type = typeSelect.value === "" ? -1 : +typeSelect.value;
+    history.replaceState(null, "", type < 0 ? location.pathname : "?type=" + encodeURIComponent(types[type]));
+    refilter();
+  });
+  refilter();
 });
 </script>
 {% endblock %}

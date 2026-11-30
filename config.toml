@@ -13,22 +13,40 @@ templates_dir = "templates"
 static_dir = "static"
 documentation_dir = "documentation"
 
+# Describes the published dataset, on the overview page, in the footer and in
+# <output_dir>/void.ttl. Leave a value empty to omit it.
+#   creators  names, or IRIs such as an ORCID
+#   license   IRI of the license of the dataset
+[dataset]
+title = "SPUK demo dataset"
+description = ""
+creators = []
+license = "https://creativecommons.org/licenses/by/4.0/"
+license_label = "CC BY 4.0"
+
 # Entities are not published one by one but in shards: files that each hold a
 # group of entities. SPUK chooses the groups from the entity URIs, so that a
 # PURL service such as w3id.org, which can only rewrite URLs with regular
 # expressions, can send each URI to its shard with a short, fixed set of rules
 # (written to <output_dir>/w3id.htaccess).
-#   entities_per_file  the most entities a shard may hold; 1 = one per entity
-#   max_extra_rules    groups the URIs do not split well enough get extra rules,
-#                      at most this many; past that SPUK chooses bigger groups
-#                      or, at worst, one file per entity
-#   site_url           where the built site is hosted (the redirects point there)
+#   entities_per_file  the most entities a shard may hold; 1 = one per entity.
+#                      Always respected, except that hash URIs of one document
+#                      (doc#a, doc#b) count as one and stay together
+#   max_extra_rules    groups larger than that are split with extra rules, at
+#                      most this many; past that SPUK chooses smaller groups
+#                      (more files) or, at worst, one file set per entity
+#   site_url           where the built site is hosted (the redirects and the
+#                      IRIs in void.ttl point there)
 # The build prints the plan it chose and how large the shards are.
 [shards]
 entities_per_file = 100
 max_extra_rules = 50
 site_url = "http://localhost:8000/"
 
+# type_property: types entities in addition to rdf:type. Its values are shown as
+# types, can be browsed on the entities page and count as vocabulary usage. Set
+# it to rdf:type itself (http://www.w3.org/1999/02/22-rdf-syntax-ns#type) to use
+# only classes.
 [modelling]
 type_property = "http://www.cidoc-crm.org/cidoc-crm/P2_has_type"
 # Properties to follow, in order, from an entity to the literal used as its

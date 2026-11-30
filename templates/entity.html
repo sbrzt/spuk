@@ -40,9 +40,8 @@
             <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-cube-outline"/></svg>
             <strong>Is a:</strong>
               {% for type, type_label in e.types %}
-              <a href="{{ type }}" target="_blank">
-                {{ type_label }}
-              </a>
+              <a href="{{ base_url }}entities.html?type={{ type | urlencode }}" title="All entities of type {{ type }}">{{ type_label }}</a>
+              <a href="{{ type }}" target="_blank" rel="noopener" aria-label="Definition of {{ type_label }}"><svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
               {% endfor %}
           </div>
 

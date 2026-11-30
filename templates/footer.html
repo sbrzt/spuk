@@ -10,9 +10,11 @@
       The source code is licensed under a 
       <a href="https://opensource.org/license/mit">MIT license</a>.
     </p>
+    {% if dataset.license %}
     <p>
       The website content is licensed
-      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      <a href="{{ dataset.license }}">{{ dataset.license_label }}</a>.
     </p>
+    {% endif %}
   </div>
 </footer>

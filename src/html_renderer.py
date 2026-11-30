@@ -16,6 +16,8 @@ from src.stats_collector import make_shortener
 from urllib.parse import quote
 from src.path_resolver import entity_href
 from src.settings import (
+    DATASET,
+    DUMP_PATH,
     GRAPH_VIS_OPTIONS,
     GRAPH_SOURCE,
     MAX_ENTITY_ROWS,
@@ -35,6 +37,7 @@ class HTMLRenderer:
             auto_reload=True
         )
         self.env.globals["theme"] = THEME
+        self.env.globals["dataset"] = DATASET
         self.env.globals["theme_hsl"] = {
             name: self._hex_to_hsl(value) for name, value in THEME["colors"].items()
         }
@@ -61,16 +64,14 @@ class HTMLRenderer:
             title="Index",
             cards=cards,
             charts=charts,
+            dump_path=DUMP_PATH,
             base_url="",
             docs_pages=self.docs_pages
         )
     
     def render_query(self) -> str:
         is_endpoint = GRAPH_SOURCE["type"] == "sparql"
-        data_source = (
-            GRAPH_SOURCE["sparql_endpoint"] if is_endpoint
-            else str(Path(GRAPH_SOURCE["file_path"]).relative_to(STATIC_DIR))
-        )
+        data_source = GRAPH_SOURCE["sparql_endpoint"] if is_endpoint else DUMP_PATH
         too_big = (
             not is_endpoint
             and Path(GRAPH_SOURCE["file_path"]).stat().st_size > QUERY_MAX_FILE_MB * 1024 * 1024

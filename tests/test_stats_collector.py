@@ -96,3 +96,51 @@ def test_format_label():
     assert format_label("crm:", {"label_strip": ":", "label_case": "upper"}) == "CRM"
     with pytest.raises(ValueError):
         format_label("crm:", {"label_case": "shout"})
+
+
+def stats_graph():
+    graph = Graph()
+    graph.parse(format="turtle", data="""
+        @prefix ex: <http://example.org/> .
+        ex:a a ex:Thing ; ex:knows ex:b, <http://elsewhere.example/x> .
+        ex:b a ex:Thing, ex:Other .
+        [] a ex:Thing ; ex:knows ex:a .
+    """)
+    return graph
+
+
+def test_entities_are_the_iris_that_have_a_page():
+    from src.entity_model import get_entity_uris
+    graph = stats_graph()
+    assert collect_graph_stats(graph).unique_entities == set(get_entity_uris(graph))
+
+
+def test_void_description(monkeypatch):
+    from rdflib import Literal
+    from rdflib.namespace import DC, DCTERMS, VOID
+    from src import void
+
+    monkeypatch.setattr(void, "SITE_URL", "https://example.org/kg")
+    monkeypatch.setattr(void, "DUMP_PATH", "data/my graph.nt")
+    monkeypatch.setattr(void, "DATASET", {
+        "title": "A graph", "description": "", "license": "",
+        "creators": ["Ada", "https://orcid.org/0000-0000-0000-0000"],
+    })
+    graph = void.void_description(collect_graph_stats(stats_graph()))
+    dataset = URIRef("https://example.org/kg/void.ttl#dataset")
+    one = lambda predicate: graph.value(dataset, predicate, any=False)
+
+    assert one(DCTERMS.title) == Literal("A graph")
+    assert one(DCTERMS.license) is None and one(DCTERMS.description) is None
+    assert one(DC.creator) == Literal("Ada")
+    assert one(DCTERMS.creator) == URIRef("https://orcid.org/0000-0000-0000-0000")
+    assert one(VOID.dataDump) == URIRef("https://example.org/kg/data/my%20graph.nt")
+    assert [one(p).toPython() for p in (VOID.triples, VOID.entities, VOID.classes, VOID.properties)] == [7, 2, 2, 2]
+    classes = {graph.value(p, VOID["class"]): graph.value(p, VOID.entities).toPython()
+               for p in graph.objects(dataset, VOID.classPartition)}
+    # The blank node is not an entity, so it does not count.
+    assert classes == {URIRef("http://example.org/Thing"): 2, URIRef("http://example.org/Other"): 1}
+    properties = {graph.value(p, VOID.property): graph.value(p, VOID.triples).toPython()
+                  for p in graph.objects(dataset, VOID.propertyPartition)}
+    assert properties == {RDF.type: 4, URIRef("http://example.org/knows"): 3}
+    assert graph.serialize(format="turtle") == void.void_description(collect_graph_stats(stats_graph())).serialize(format="turtle")
