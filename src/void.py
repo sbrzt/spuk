@@ -1,17 +1,24 @@
 # src/void.py
 #
 # The machine-readable description of the published dataset (VoID, DCAT, DQV).
-# It is published together with the data, in one TriG file (DATASET_FILE): the
-# data in the named graph <...#dataset>, the description in <...#description>.
+# It is published alone (DESCRIPTION_FILE, Turtle) and together with the data in
+# one TriG file (DATASET_FILE): the description in the graph named after
+# DESCRIPTION_FILE, the data in the graph named after the dataset. The dataset
+# and the description get their IRIs from DESCRIPTION_FILE, which is small to
+# fetch; the data alone is also published, as DUMP_PATH.
 
 from collections import defaultdict
+from pathlib import Path, PurePosixPath
 from typing import Optional
+from urllib.parse import quote
 from rdflib import Graph, Literal, Namespace, URIRef, RDF
 from rdflib.namespace import DC, DCAT, DCTERMS, FOAF, OWL, SKOS, VOID, XSD
-from src.settings import DATASET, GRAPH_SOURCE, LABEL_PATH, SITE_URL
+from src.purl import MIME_TYPES
+from src.settings import BUILT_DUMP, DATASET, DUMP_PATH, GRAPH_SOURCE, LABEL_PATH, OUTPUT_DIR, SITE_URL
 from src.stats_collector import GraphStats
 
 DATASET_FILE = "dataset.trig"
+DESCRIPTION_FILE = "void.ttl"
 FORMATS = ("Turtle", "N-Triples", "RDF_XML", "JSON-LD", "TriG")
 # Statistics core VoID has no terms for: https://www.ldf.fi/void-ext
 VOID_EXT = Namespace("http://ldf.fi/void-ext#")
@@ -27,19 +34,19 @@ def site_root() -> str:
 
 
 def dataset_iri() -> URIRef:
-    """The dataset, and the name of the graph that holds its data."""
-    return URIRef(f"{site_root()}{DATASET_FILE}#dataset")
+    """The dataset, and the name of the graph that holds its data in DATASET_FILE."""
+    return URIRef(f"{site_root()}{DESCRIPTION_FILE}#dataset")
 
 
 def description_iri() -> URIRef:
-    """The description of the dataset, and the name of the graph that holds it."""
-    return URIRef(f"{site_root()}{DATASET_FILE}#description")
+    """The description of the dataset, and the name of the graph that holds it in DATASET_FILE."""
+    return URIRef(f"{site_root()}{DESCRIPTION_FILE}")
 
 
 def void_description(stats: GraphStats, documents: Optional[int] = None) -> Graph:
     """`documents`: how many shards the entities are published in."""
     site = site_root()
-    base = site + DATASET_FILE
+    base = site + DESCRIPTION_FILE
     dataset = dataset_iri()
     graph = Graph(bind_namespaces="none")
     for prefix, namespace in (
@@ -64,14 +71,24 @@ def void_description(stats: GraphStats, documents: Optional[int] = None) -> Grap
     add(RDF.type, DCAT.Dataset)
     add(FOAF.homepage, URIRef(site))
     add(DCAT.landingPage, URIRef(site))
-    # The dump is this very file, so its size cannot be in it.
-    add(VOID.dataDump, URIRef(base))
-    distribution = URIRef(f"{base}#distribution")
-    add(DCAT.distribution, distribution)
-    graph.add((distribution, RDF.type, DCAT.Distribution))
-    graph.add((distribution, DCAT.downloadURL, URIRef(base)))
-    graph.add((distribution, DCAT.accessURL, URIRef(base)))
-    graph.add((distribution, DCAT.mediaType, URIRef("https://www.iana.org/assignments/media-types/application/trig")))
+    # Two dumps: the data alone, and the data with this description (TriG). The
+    # TriG file holds its own description, so its size cannot be in it.
+    local_dump = OUTPUT_DIR / BUILT_DUMP if DUMP_PATH == BUILT_DUMP else Path(GRAPH_SOURCE["file_path"])
+    for name, path, mime, local in (
+        ("dump", DUMP_PATH, MIME_TYPES.get(PurePosixPath(DUMP_PATH).suffix[1:]), local_dump),
+        ("dump-with-description", DATASET_FILE, "application/trig", None),
+    ):
+        dump = URIRef(site + quote(path))
+        add(VOID.dataDump, dump)
+        distribution = URIRef(f"{base}#{name}")
+        add(DCAT.distribution, distribution)
+        graph.add((distribution, RDF.type, DCAT.Distribution))
+        graph.add((distribution, DCAT.downloadURL, dump))
+        graph.add((distribution, DCAT.accessURL, dump))
+        if mime:
+            graph.add((distribution, DCAT.mediaType, URIRef(f"https://www.iana.org/assignments/media-types/{mime}")))
+        if local and local.is_file():
+            graph.add((distribution, DCAT.byteSize, Literal(local.stat().st_size, datatype=XSD.nonNegativeInteger)))
     if GRAPH_SOURCE["type"] == "sparql":
         add(VOID.sparqlEndpoint, URIRef(GRAPH_SOURCE["sparql_endpoint"]))
     for name in FORMATS:

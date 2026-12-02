@@ -150,7 +150,7 @@ def test_controlled_vocabularies(monkeypatch):
 
     monkeypatch.setattr(void, "SITE_URL", "https://example.org/kg")
     description = void.void_description(stats)
-    dataset = URIRef("https://example.org/kg/dataset.trig#dataset")
+    dataset = URIRef("https://example.org/kg/void.ttl#dataset")
     assert set(description.objects(dataset, VOID.vocabulary)) == {
         URIRef("http://example.org/"),
         URIRef("http://www.w3.org/1999/02/22-rdf-syntax-ns"),
@@ -191,6 +191,7 @@ def test_void_description(monkeypatch):
     })
     stats = lambda: collect_graph_stats(stats_graph(), "http://example.org/")
     monkeypatch.setattr(void, "LABEL_PATH", ["http://example.org/name"])
+    monkeypatch.setattr(void, "DUMP_PATH", "data/my graph.nt")
     usage = Counter({(URIRef("http://example.org/Thing"), URIRef("http://example.org/knows")): 1})
 
     def describe():
@@ -199,7 +200,7 @@ def test_void_description(monkeypatch):
         return void.void_description(described, documents=4)
 
     graph = describe()
-    dataset = URIRef("https://example.org/kg/dataset.trig#dataset")
+    dataset = URIRef("https://example.org/kg/void.ttl#dataset")
     one = lambda predicate: graph.value(dataset, predicate, any=False)
 
     assert one(DCTERMS.title) == Literal("A graph")
@@ -208,7 +209,9 @@ def test_void_description(monkeypatch):
     assert one(DCTERMS.issued) == Literal("2026-12-04", datatype=XSD.date)
     assert one(DC.creator) == Literal("Ada")
     assert one(DCTERMS.creator) == URIRef("https://orcid.org/0000-0000-0000-0000")
-    assert one(VOID.dataDump) == URIRef("https://example.org/kg/dataset.trig")
+    assert set(graph.objects(dataset, VOID.dataDump)) == {
+        URIRef("https://example.org/kg/data/my%20graph.nt"), URIRef("https://example.org/kg/dataset.trig"),
+    }
     assert [one(p).toPython() for p in (VOID.triples, VOID.entities, VOID.classes, VOID.properties)] == [7, 2, 2, 2]
     classes = {graph.value(p, VOID["class"]): graph.value(p, VOID.entities).toPython()
                for p in graph.objects(dataset, VOID.classPartition)}
@@ -228,10 +231,13 @@ def test_void_description(monkeypatch):
     assert one(VOID.uriSpace) == Literal("http://example.org/")
     assert [one(p).toPython() for p in (VOID.distinctSubjects, VOID.distinctObjects, VOID.documents)] == [3, 5, 4]
     assert set(graph.objects(dataset, VOID.exampleResource)) == {URIRef("http://example.org/a"), URIRef("http://example.org/b")}
-    distribution = one(DCAT.distribution)
-    assert graph.value(distribution, DCAT.downloadURL) == one(VOID.dataDump)
-    assert graph.value(distribution, DCAT.mediaType) == URIRef("https://www.iana.org/assignments/media-types/application/trig")
-    assert graph.value(URIRef("https://example.org/kg/dataset.trig#description"), FOAF.primaryTopic) == dataset
+    media = {graph.value(d, DCAT.downloadURL): graph.value(d, DCAT.mediaType) for d in graph.objects(dataset, DCAT.distribution)}
+    iana = "https://www.iana.org/assignments/media-types/"
+    assert media == {
+        URIRef("https://example.org/kg/data/my%20graph.nt"): URIRef(iana + "application/n-triples"),
+        URIRef("https://example.org/kg/dataset.trig"): URIRef(iana + "application/trig"),
+    }
+    assert graph.value(URIRef("https://example.org/kg/void.ttl"), FOAF.primaryTopic) == dataset
     # Inside the class partition of ex:Thing, ex:knows is used by 1 of its 2 entities.
     thing = next(p for p in graph.objects(dataset, VOID.classPartition) if graph.value(p, VOID["class"]) == URIRef("http://example.org/Thing"))
     [used] = graph.objects(thing, VOID.propertyPartition)

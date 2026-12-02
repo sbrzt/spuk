@@ -21,7 +21,9 @@
       <p><strong>License:</strong> <a href="{{ dataset.license }}">{{ dataset.license_label }}</a></p>
       {% endif %}
       <div class="buttons">
-        <a class="button is-link" href="{{ dataset_file | urlencode }}" download>Download the dataset (TriG, with its description)</a>
+        <a class="button is-link" href="{{ dump_path | urlencode }}" download>Download the dataset</a>
+        <a class="button" href="{{ dataset_file | urlencode }}" download>Dataset with its description (TriG)</a>
+        <a class="button" href="{{ description_file | urlencode }}" download>Description only (VoID, Turtle)</a>
       </div>
     </div>
 

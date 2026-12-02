@@ -14,16 +14,16 @@ static_dir = "static"
 documentation_dir = "documentation"
 
 # Describes the published dataset, on the overview page, in the footer, in the
-# citation of each entity and in <output_dir>/dataset.trig. Leave a value empty to
-# omit it.
+# citation of each entity and in <output_dir>/void.ttl (alone and inside
+# dataset.trig). Leave a value empty to omit it.
 #   creators  names, or IRIs such as an ORCID. Citations show them as they are
 #             written here, so prefer names, e.g. "Lovelace, Ada"
 #   version   version of the dataset, e.g. "1.0"
 #   date      publication date of the dataset, without quotes: 2026-12-04
 #   modified  date of the last change to the dataset, without quotes
 #   license   IRI of the license of the dataset. Also written into every RDF
-#             file of the site, with a link back to dataset.trig
-# The following only go into dataset.trig:
+#             file of the site, with a link back to void.ttl
+# The following only go into void.ttl (and dataset.trig):
 #   publisher  name or IRI of who publishes the dataset
 #   sources    names or IRIs of the datasets or documents it was derived from
 #   subjects   topics of the dataset, preferably IRIs of concepts (e.g. from
@@ -32,7 +32,7 @@ documentation_dir = "documentation"
 #   uri_space  the start shared by the IRIs of the dataset's own entities, e.g.
 #              "https://w3id.org/changes/4/aldrovandi/". Empty = the longest one
 #              all entity IRIs share (the build prints it). Objects outside it
-#              are links to other datasets, described in dataset.trig as linksets
+#              are links to other datasets, described in void.ttl as linksets
 [dataset]
 title = "SPUK demo dataset"
 description = ""
@@ -60,7 +60,7 @@ uri_space = ""
 #                      most this many; past that SPUK chooses smaller groups
 #                      (more files) or, at worst, one file set per entity
 #   site_url           where the built site is hosted (the redirects and the
-#                      IRIs in dataset.trig point there)
+#                      IRIs in void.ttl point there)
 # The build prints the plan it chose and how large the shards are.
 [shards]
 entities_per_file = 100
@@ -75,7 +75,7 @@ type_property = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type"
 # Properties whose values are terms of controlled vocabularies (thesauri and other
 # value vocabularies, such as the Getty AAT). The overview page counts these
 # vocabularies together with the ones that define properties and classes;
-# dataset.trig describes them apart, as linksets. Leave empty if there are none.
+# void.ttl describes them apart, as linksets. Leave empty if there are none.
 controlled_vocabulary_properties = [
     "http://www.cidoc-crm.org/cidoc-crm/P2_has_type",
     "http://www.cidoc-crm.org/cidoc-crm/P32_used_general_technique",
