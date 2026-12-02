@@ -20,6 +20,17 @@
         </div>
         <p class="help" id="entity-count" aria-live="polite"></p>
     </div>
+    <details id="class-properties" class="box" hidden>
+        <summary></summary>
+        <div class="table-container mt-3">
+            <table class="table is-fullwidth is-narrow">
+                <thead>
+                    <tr><th scope="col">Property</th><th scope="col" class="has-text-right">Entities</th><th scope="col">Share of the class</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </details>
     <div id="entities-grid" class="grid is-col-min-24"></div>
 </section>
 
@@ -119,6 +130,33 @@ document.addEventListener("DOMContentLoaded", async () => {
     return c;
   }
 
+  // For a class: how many of its entities use each property (entities/properties.json).
+  const classBox = document.getElementById("class-properties");
+  let classProperties;
+  async function showClassProperties() {
+    const shown = type;
+    classProperties ??= getJSON("properties").catch(() => ({}));
+    const info = shown < 0 ? undefined : (await classProperties)[types[shown]];
+    if (shown !== type) return;
+    classBox.hidden = !info;
+    if (!info) return;
+    classBox.querySelector("summary").textContent =
+      `Properties of ${labels[shown]}: how many of its ${info.entities.toLocaleString("en")} entities use each`;
+    classBox.querySelector("tbody").replaceChildren(...info.properties.map(([iri, label, n]) => {
+      // Rounded down, so that 100% means every entity of the class.
+      const percent = Math.floor(100 * n / info.entities);
+      const row = el("tr");
+      row.appendChild(el("td")).appendChild(el("span", "", label)).title = iri;
+      row.appendChild(el("td", "has-text-right", n.toLocaleString("en")));
+      const share = row.appendChild(el("td")).appendChild(el("div", "is-flex is-align-items-center"));
+      const bar = share.appendChild(el("progress", "progress is-small mb-0 mr-2"));
+      Object.assign(bar, { value: n, max: info.entities });
+      bar.setAttribute("aria-hidden", "true");
+      share.appendChild(el("span", "is-size-7", `${percent}%`));
+      return row;
+    }));
+  }
+
   function pageRange(current, total) {
     const out = [];
     let last = 0;
@@ -211,8 +249,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     type = typeSelect.value === "" ? -1 : +typeSelect.value;
     history.replaceState(null, "", type < 0 ? location.pathname : "?type=" + encodeURIComponent(types[type]));
     refilter();
+    showClassProperties();
   });
   refilter();
+  showClassProperties();
 });
 </script>
 {% endblock %}

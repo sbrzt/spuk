@@ -150,7 +150,7 @@ def test_controlled_vocabularies(monkeypatch):
 
     monkeypatch.setattr(void, "SITE_URL", "https://example.org/kg")
     description = void.void_description(stats)
-    dataset = URIRef("https://example.org/kg/void.ttl#dataset")
+    dataset = URIRef("https://example.org/kg/dataset.trig#dataset")
     assert set(description.objects(dataset, VOID.vocabulary)) == {
         URIRef("http://example.org/"),
         URIRef("http://www.w3.org/1999/02/22-rdf-syntax-ns"),
@@ -178,17 +178,28 @@ def test_entities_are_the_iris_that_have_a_page():
 def test_void_description(monkeypatch):
     from rdflib import Literal
     from datetime import date
-    from rdflib.namespace import DC, DCTERMS, OWL, VOID, XSD
+    from collections import Counter
+    from rdflib.namespace import DC, DCAT, DCTERMS, FOAF, OWL, VOID, XSD
     from src import void
 
     monkeypatch.setattr(void, "SITE_URL", "https://example.org/kg")
-    monkeypatch.setattr(void, "DUMP_PATH", "data/my graph.nt")
     monkeypatch.setattr(void, "DATASET", {
         "title": "A graph", "description": "", "license": "", "version": "1.0", "date": date(2026, 12, 4),
-        "creators": ["Ada", "https://orcid.org/0000-0000-0000-0000"],
+        "creators": ["Ada", "https://orcid.org/0000-0000-0000-0000"], "modified": date(2026, 12, 5),
+        "publisher": "Some Lab", "sources": ["https://example.org/source"],
+        "subjects": ["http://www.wikidata.org/entity/Q735", "manuscripts"], "keywords": ["art"],
     })
-    graph = void.void_description(collect_graph_stats(stats_graph()))
-    dataset = URIRef("https://example.org/kg/void.ttl#dataset")
+    stats = lambda: collect_graph_stats(stats_graph(), "http://example.org/")
+    monkeypatch.setattr(void, "LABEL_PATH", ["http://example.org/name"])
+    usage = Counter({(URIRef("http://example.org/Thing"), URIRef("http://example.org/knows")): 1})
+
+    def describe():
+        described = stats()
+        described.class_properties, described.labels = usage, (1, 4)
+        return void.void_description(described, documents=4)
+
+    graph = describe()
+    dataset = URIRef("https://example.org/kg/dataset.trig#dataset")
     one = lambda predicate: graph.value(dataset, predicate, any=False)
 
     assert one(DCTERMS.title) == Literal("A graph")
@@ -197,7 +208,7 @@ def test_void_description(monkeypatch):
     assert one(DCTERMS.issued) == Literal("2026-12-04", datatype=XSD.date)
     assert one(DC.creator) == Literal("Ada")
     assert one(DCTERMS.creator) == URIRef("https://orcid.org/0000-0000-0000-0000")
-    assert one(VOID.dataDump) == URIRef("https://example.org/kg/data/my%20graph.nt")
+    assert one(VOID.dataDump) == URIRef("https://example.org/kg/dataset.trig")
     assert [one(p).toPython() for p in (VOID.triples, VOID.entities, VOID.classes, VOID.properties)] == [7, 2, 2, 2]
     classes = {graph.value(p, VOID["class"]): graph.value(p, VOID.entities).toPython()
                for p in graph.objects(dataset, VOID.classPartition)}
@@ -206,4 +217,76 @@ def test_void_description(monkeypatch):
     properties = {graph.value(p, VOID.property): graph.value(p, VOID.triples).toPython()
                   for p in graph.objects(dataset, VOID.propertyPartition)}
     assert properties == {RDF.type: 4, URIRef("http://example.org/knows"): 3}
-    assert graph.serialize(format="turtle") == void.void_description(collect_graph_stats(stats_graph())).serialize(format="turtle")
+    assert graph.serialize(format="turtle") == describe().serialize(format="turtle")
+
+    assert one(DCTERMS.modified) == Literal("2026-12-05", datatype=XSD.date)
+    assert one(DC.publisher) == Literal("Some Lab") and one(DCTERMS.publisher) is None
+    assert one(DCTERMS.source) == URIRef("https://example.org/source")
+    assert one(DCTERMS.subject) == URIRef("http://www.wikidata.org/entity/Q735")
+    assert one(DC.subject) == Literal("manuscripts")
+    assert one(DCAT.keyword) == Literal("art")
+    assert one(VOID.uriSpace) == Literal("http://example.org/")
+    assert [one(p).toPython() for p in (VOID.distinctSubjects, VOID.distinctObjects, VOID.documents)] == [3, 5, 4]
+    assert set(graph.objects(dataset, VOID.exampleResource)) == {URIRef("http://example.org/a"), URIRef("http://example.org/b")}
+    distribution = one(DCAT.distribution)
+    assert graph.value(distribution, DCAT.downloadURL) == one(VOID.dataDump)
+    assert graph.value(distribution, DCAT.mediaType) == URIRef("https://www.iana.org/assignments/media-types/application/trig")
+    assert graph.value(URIRef("https://example.org/kg/dataset.trig#description"), FOAF.primaryTopic) == dataset
+    # Inside the class partition of ex:Thing, ex:knows is used by 1 of its 2 entities.
+    thing = next(p for p in graph.objects(dataset, VOID.classPartition) if graph.value(p, VOID["class"]) == URIRef("http://example.org/Thing"))
+    [used] = graph.objects(thing, VOID.propertyPartition)
+    assert (graph.value(used, VOID.property), graph.value(used, VOID.distinctSubjects).toPython()) == (URIRef("http://example.org/knows"), 1)
+    measurement = one(void.DQV.hasQualityMeasurement)
+    assert graph.value(measurement, void.DQV.value) == Literal("0.2500", datatype=XSD.decimal)
+    # ex:knows points out of the URI space once: a linkset to another dataset.
+    [linkset] = graph.objects(dataset, VOID.subset)
+    target = graph.value(linkset, VOID.objectsTarget)
+    assert graph.value(linkset, VOID.linkPredicate) == URIRef("http://example.org/knows")
+    assert graph.value(target, VOID.uriSpace) == Literal("http://elsewhere.example/")
+    assert str(target).endswith("#linked-dataset-1")
+
+
+def test_class_property_counts():
+    from src.entity_model import Entity
+    from src.stats_collector import class_property_counts
+    graph = stats_graph()
+    ex = lambda name: URIRef(f"http://example.org/{name}")
+    counts = class_property_counts(Entity(ex(n), graph) for n in ("a", "b"))
+    # ex:a uses ex:knows twice but counts once; rdf:type is not counted.
+    assert counts == {(ex("Thing"), ex("knows")): 1}
+
+
+def test_literal_and_link_stats():
+    from rdflib.namespace import XSD
+    from src.stats_collector import common_uri_space
+    graph = Graph()
+    graph.parse(format="turtle", data="""
+        @prefix ex: <http://example.org/> .
+        ex:a a ex:Thing ; ex:name "A", "A"@en, "B"@it ; ex:age 3 ;
+            ex:same <http://www.wikidata.org/entity/Q1> ; ex:knows ex:missing .
+        _:x ex:name "A" .
+        ex:b ex:knows _:x .
+    """)
+    stats = collect_graph_stats(graph, "http://example.org/")
+    assert stats.datatype_counts == {XSD.string: 2, RDF.langString: 2, XSD.integer: 1}
+    assert stats.language_counts == {"en": 1, "it": 1}
+    assert (stats.distinct_literals, stats.distinct_blank_nodes) == (4, 1)
+    assert (stats.distinct_subjects, stats.distinct_objects) == (3, 8)
+    # The class is not dangling, ex:missing is; the type and in-space objects are not links.
+    assert stats.dangling_iris == [URIRef("http://example.org/missing")]
+    assert stats.link_counts == {(URIRef("http://example.org/same"), "http://www.wikidata.org/entity/"): 1}
+    assert dict(stats.top_languages) == {"en": 1, "it": 1}
+    assert stats.top_linked_datasets == [("http://www.wikidata.org/entity/", 1)]
+    stats.labels = (2, 3)
+    cards = build_index_cards(stats, ["literals", "languages", "linked_datasets", "label_coverage"])
+    assert [card["value"] for card in cards] == [4, 2, 1, "66%"]
+    unknown = collect_graph_stats(graph)
+    assert build_index_cards(unknown, ["label_coverage"])[0]["value"] == "n/a"
+    assert (unknown.link_counts, unknown.dangling_iris) == ({}, [])
+
+    space = lambda *uris: common_uri_space(sorted(URIRef(u) for u in uris))
+    assert space("https://w3id.org/k/acr/a/1", "https://w3id.org/k/act/9/x/1") == "https://w3id.org/k/"
+    assert space("http://ex.org/doc#a", "http://ex.org/doc#b") == "http://ex.org/doc#"
+    assert space("http://ex.org/a") == "http://ex.org/"
+    assert space("http://ex.org/a", "https://ex.org/a") == ""
+    assert space("urn:isbn:1", "urn:isbn:2") == "" and space() == ""

@@ -43,6 +43,12 @@ DATASET = {
     "date": _dataset.get("date", ""),
     "license": _dataset.get("license", ""),
     "license_label": _dataset.get("license_label", "") or _dataset.get("license", ""),
+    "modified": _dataset.get("modified", ""),
+    "publisher": _dataset.get("publisher", ""),
+    "sources": _dataset.get("sources", []),
+    "subjects": _dataset.get("subjects", []),
+    "keywords": _dataset.get("keywords", []),
+    "uri_space": _dataset.get("uri_space", ""),
 }
 
 # --- Shard configuration ---

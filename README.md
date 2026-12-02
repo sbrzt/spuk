@@ -38,9 +38,9 @@ All generation options live in `config.toml`:
 
 * `[graph_source]`: RDF input, either a local `file_path` (turtle, etc.) or a `sparql_endpoint`.
 * `[output]`: output/templates/static/documentation directory paths.
-* `[dataset]`: title, description, creators, version, publication date and license of the dataset, shown on the overview page (title, description, creators, license), in the footer (license) and in the citation of each entity (title, creators, version, year), and written to `void.ttl`. Empty values are omitted.
+* `[dataset]`: title, description, creators, version, publication date and license of the dataset, shown on the overview page (title, description, creators, license), in the footer (license) and in the citation of each entity (title, creators, version, year), and written to the description in `dataset.trig`; also modification date, publisher, sources, subjects, keywords and URI space, written to the description only. Empty values are omitted.
 * `[modelling]`: RDF property that types entities in addition to `rdf:type` (`type_property`), properties whose values are terms of controlled vocabularies such as the Getty AAT (`controlled_vocabulary_properties`), and the property path to an entity's display name (`label_path`).
-* `[index]`: overview page content. `cards` lists the number boxes; each `[[index.charts]]` block adds a chart (`stat`, `title`, optional `type`, `label_strip`, `label_case`, and `predicate` for `count_by_object`). In `title`, `{top}` is replaced by the chart's highest-ranked item. Vocabularies are those whose terms occur as properties, as classes, or as values of `controlled_vocabulary_properties`.
+* `[index]`: overview page content. `cards` lists the number boxes (`config.toml` lists the available ones, from triples to the share of entities with a display name); each `[[index.charts]]` block adds a chart (`stat`, `title`, optional `type`, `label_strip`, `label_case`, and `predicate` for `count_by_object`). In `title`, `{top}` is replaced by the chart's highest-ranked item. Vocabularies are those whose terms occur as properties, as classes, or as values of `controlled_vocabulary_properties`.
 * `[data_viz]`: chart parameters (e.g. `n_objects`) and `max_entity_rows`, the number of statements an entity page lists per direction.
 * `[query]`: `max_file_mb`, the file size above which the query page offers the dataset as a download instead of loading it into the browser.
 * `[theme.colors]`: site palette (`primary`, `link`, `info`, `success`, `warning`, `danger`, `chart`), each a `#rrggbb` hex string.
@@ -58,10 +58,12 @@ Generates the complete static site into the output directory (`build` by default
 uv run main.py
 ```
 
-The overview page links to two files for reuse:
+The overview page links to `dataset.trig`, the dataset and its description in one [TriG](https://www.w3.org/TR/trig/) file, each in its own named graph:
 
-* the full dataset: the source file if it is inside `static/`, otherwise `dump.nt`, which the build writes (for example from a SPARQL source);
-* `void.ttl`, a [VoID](https://www.w3.org/TR/void/) description of the dataset with its statistics, vocabularies, class and property partitions, linksets to controlled vocabularies (which VoID keeps apart from the vocabularies that define properties and classes), license and dump. Its IRIs start with `[shards] site_url`, so set that to the published address.
+* `<site_url>dataset.trig#dataset`: every triple of the dataset (written as N-Triples lines, so that large graphs stream);
+* `<site_url>dataset.trig#description`: a [VoID](https://www.w3.org/TR/void/), [DCAT](https://www.w3.org/TR/vocab-dcat-3/) and [DQV](https://www.w3.org/TR/vocab-dqv/) description of that graph. It gives its statistics (triples, entities, distinct subjects and objects, documents, and with [void-ext](https://www.ldf.fi/void-ext) distinct literals and blank nodes and the datatypes and languages of literals), vocabularies, class and property partitions (inside each class partition, how many of its entities use each property, i.e. how complete that property is), URI space, example entities, linksets to controlled vocabularies (which VoID keeps apart from the vocabularies that define properties and classes) and to other datasets (namespaces outside the URI space that other properties point to), the share of entities with a display name, license, provenance and topics.
+
+Its IRIs start with `[shards] site_url`, so set that to the published address. The build also warns about IRIs in the URI space that statements point to but nothing describes. The query page does not read `dataset.trig`: it loads the source file if it is inside `static/`, the SPARQL endpoint if there is one, and otherwise `dump.nt`, which the build then writes.
 
 ### Development server
 
@@ -78,7 +80,7 @@ This runs `uv run server.py`, which watches `static/`, `templates/`, `src/` and 
 SPUK stays fully static at any size: every entity lives in a shard (see below) that has an `.html`, `.ttl`, `.nt`, `.xml` and `.jsonld` file, so content negotiation keeps working with plain redirect rules (e.g. w3id.org) and no backend.
 
 * **Build memory** does not grow with the number of triples: the graph is indexed in a scratch SQLite file (`.spuk-graph.sqlite`, rebuilt on every run) instead of being held in RAM. What does grow is the list of entity URIs (roughly 1 GB per few million entities) and the memory needed for the single largest entity.
-* **Entities page**: the index is written in chunks (`entities/<n>.json`) that the page fetches on demand. Entities can be browsed by class or type (also as a link: `entities.html?type=<IRI>`), which reads only as many chunks as the page in view needs, and filtered by text, which scans the chunks one after the other and stops at 5,000 matches.
+* **Entities page**: the index is written in chunks (`entities/<n>.json`) that the page fetches on demand. Entities can be browsed by class or type (also as a link: `entities.html?type=<IRI>`), which reads only as many chunks as the page in view needs, and filtered by text, which scans the chunks one after the other and stops at 5,000 matches. Browsing a class also shows how many of its entities use each property (`entities/properties.json`), i.e. how complete each property is.
 * **Hub entities** (thousands of statements): the page shows the first `max_entity_rows` statements per direction; the RDF files are always complete. Above 5,000 statements the `.ttl` file is written without prefixes.
 * **Query page**: in-browser SPARQL only works for small files. Above `max_file_mb` the page links to the dump instead; use `type = "sparql"` if an endpoint is available.
 * **Hosting** is the real limit. Each shard costs 5 files, so `entities_per_file` controls the file count; the size in bytes depends on the graph. GitHub Pages accepts sites up to 1 GB. Beyond that, publish the same `build/` folder on any web server or object storage.
@@ -94,7 +96,7 @@ On this branch entities are not published one by one. Entities whose URIs fall i
 
 * `[shards] entities_per_file` in `config.toml` is the most entities one shard may hold (`1` publishes one file set per entity). The limit is always respected, with one exception: it counts URI paths, so the hash URIs of one document (`doc#a`, `doc#b`) count as one and stay together, however many they are. SPUK groups the entities itself; there is nothing else to configure.
 * The HTML page of a shard contains all its entities and shows only the one named in the URL fragment (CSS `:target`, no JavaScript needed). Without a fragment it lists them.
-* An RDF file of a shard describes all its entities: asking for one entity returns its statements plus those of its shard neighbours.
+* An RDF file of a shard describes all its entities: asking for one entity returns its statements plus those of its shard neighbours. It also states its license and, with `void:inDataset`, the dataset that `dataset.trig` holds and describes.
 * A PURL service such as w3id.org can only rewrite URLs with regular expressions, so a shard must be computable from the URI by a regex. The build tries a fixed family of groupings (drop the last path segments, keep the first characters of a segment, drop trailing digits) and picks the one that fits the URIs best. It writes the redirect rules to `<output_dir>/w3id.htaccess`: a fixed block of about 25 lines, whatever the size of the graph.
 * Groups that the chosen grouping leaves larger than `entities_per_file` are split into alphabetical ranges, at the cost of three extra lines of rules each, up to `max_extra_rules`. A grouping that would need more rules than that is discarded: when the URIs fit no grouping well, SPUK publishes more, smaller shards (at worst one file set per entity), never shards above the limit.
 * The build prints the chosen plan and the shard sizes, and saves the plan in `<output_dir>/shards.json`. Extra rules depend on the data: after a rebuild that changes them, the `.htaccess` at the PURL service must be updated. The fixed block only changes when the chosen grouping does.
@@ -163,6 +165,7 @@ Barzaghi, Sebastian (https://orcid.org/0000-0002-0799-1527).
 
 ```
 @software{barzaghi_spuk_2025,
+
   author       = {Sebastian B.},
   title        = {SPUK: v0.1.0},
   month        = may,

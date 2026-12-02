@@ -4,6 +4,7 @@ import multiprocessing
 from src.settings import (
     BUILT_DUMP,
     CONFIG_PATH,
+    DATASET,
     DUMP_PATH,
     GRAPH_SOURCE,
     OUTPUT_DIR,
@@ -15,7 +16,7 @@ from src.settings import (
     ENTITIES_PER_FILE,
     MAX_EXTRA_RULES
 )
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from src.path_resolver import PLAN_FILE, get_plan, get_shard_output_files, plan_shards, set_plan, shard_of, uri_path
 from src.purl import htaccess
@@ -23,13 +24,15 @@ from src.graph_loader import load_graph
 from src.entity_model import Entity, get_entity_uris
 from src.html_renderer import HTMLRenderer
 from src.rdf_serializer import RDFSerializer
-from src.stats_collector import collect_graph_stats, build_index_cards, build_index_charts, make_shortener
-from src.filesystem import (
-    write_index_html, write_entities_index, entity_row, write_shard, write_query_html,
-    copy_static, clean_output_dir, write_documentation_html,
-    list_doc_files, doc_title, shard_output_files_exist, write_dump, RESERVED_PAGES
+from src.stats_collector import (
+    collect_graph_stats, build_index_cards, build_index_charts, class_property_counts, common_uri_space, make_shortener
 )
-from src.void import VOID_FILE, void_description
+from src.filesystem import (
+    write_index_html, write_entities_index, write_class_properties, entity_row, write_shard, write_query_html,
+    copy_static, clean_output_dir, write_documentation_html,
+    list_doc_files, doc_title, shard_output_files_exist, write_dataset, write_dump, RESERVED_PAGES
+)
+from src.void import DATASET_FILE, void_description
 from src.manifest import hash_templates, hash_shard, load_manifest, save_manifest
 from tqdm import tqdm
 
@@ -50,7 +53,7 @@ def _write_shard(index):
     )
     if not unchanged:
         write_shard(shard, entities, OUTPUT_DIR, builder.renderer, builder.serializer)
-    return shard, new_hash, [entity_row(entity) for entity in entities]
+    return shard, new_hash, [entity_row(entity) for entity in entities], class_property_counts(entities)
 
 
 class SiteBuilder:
@@ -69,12 +72,20 @@ class SiteBuilder:
     def load_data(self):
         print("Loading graph...")
         self.graph = load_graph(GRAPH_SOURCE, GRAPH_INDEX)
-        print("Computing stats...")
-        self.stats = collect_graph_stats(self.graph)
-        self.index_cards = build_index_cards(self.stats, INDEX_CARDS)
-        self.index_charts = build_index_charts(self.graph, self.stats, INDEX_CHARTS)
         print("Indexing entities...")
         self.entities = get_entity_uris(self.graph)
+        uri_space = DATASET["uri_space"] or common_uri_space(self.entities)
+        print("Computing stats...")
+        self.stats = collect_graph_stats(self.graph, uri_space)
+        self.index_cards = build_index_cards(self.stats, INDEX_CARDS)
+        self.index_charts = build_index_charts(self.graph, self.stats, INDEX_CHARTS)
+        if not uri_space:
+            print("URI space: unknown, so links to other datasets are not counted. Set [dataset] uri_space.")
+        else:
+            print(f"URI space: {uri_space} (links to {len({ns for _, ns in self.stats.link_counts})} other namespace(s)).")
+            dangling = self.stats.dangling_iris
+            if dangling:
+                print(f"Warning: {len(dangling)} IRI(s) in the URI space are objects of statements but never described, e.g. {', '.join(dangling[:3])}.")
         set_plan(plan_shards((uri_path(uri) for uri in self.entities), ENTITIES_PER_FILE, MAX_EXTRA_RULES))
         self.shards = self._group_into_shards()
         docs_pages = [
@@ -115,8 +126,9 @@ class SiteBuilder:
         context = multiprocessing.get_context("fork")
         with context.Pool() as pool:
             results = pool.imap(_write_shard, range(len(self.shards)), chunksize=20)
-            for shard, new_hash, rows in tqdm(results, total=len(self.shards), desc="Shards", unit="shard"):
+            for shard, new_hash, rows, usage in tqdm(results, total=len(self.shards), desc="Shards", unit="shard"):
                 new_manifest[shard] = new_hash
+                self.stats.class_properties.update(usage)
                 if self.old_manifest.get(shard) == new_hash:
                     skipped += 1
                 yield from rows
@@ -134,6 +146,7 @@ class SiteBuilder:
                 break
             entities = [Entity(uri, self.graph) for uri in uris]
             write_shard(shard, entities, OUTPUT_DIR, self.renderer, self.serializer)
+            self.stats.class_properties.update(class_property_counts(entities))
             written += len(entities)
             yield from map(entity_row, entities)
 
@@ -145,16 +158,21 @@ class SiteBuilder:
         print("Rendering content...")
         if not OUTPUT_DIR.exists():
             clean_output_dir(OUTPUT_DIR)
-        write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts)
         write_query_html(OUTPUT_DIR, self.renderer)
         (OUTPUT_DIR / "w3id.htaccess").write_text(htaccess(), encoding="utf-8")
         (OUTPUT_DIR / PLAN_FILE).write_text(get_plan().to_json(), encoding="utf-8")
-        void_description(self.stats).serialize(OUTPUT_DIR / VOID_FILE, format="turtle", encoding="utf-8")
-        if DUMP_PATH == BUILT_DUMP:
-            write_dump(self.graph, OUTPUT_DIR)
+        if GRAPH_SOURCE["type"] == "file" and DUMP_PATH == BUILT_DUMP:
+            write_dump(self.graph, OUTPUT_DIR)  # the query page loads it
         write_documentation_html(DOCUMENTATION_DIR, OUTPUT_DIR, self.renderer)
+        self.stats.class_properties = Counter()
         rows = self._entity_rows_limited(limit) if limit else self._entity_rows()
-        write_entities_index(rows, make_shortener(self.graph), OUTPUT_DIR, self.renderer)
+        shorten = make_shortener(self.graph)
+        self.stats.labels = write_entities_index(rows, shorten, OUTPUT_DIR, self.renderer)
+        # After the shards, which count the properties each class uses and the entities with a name.
+        write_class_properties(self.stats.class_properties, self.stats.class_entity_counts, shorten, OUTPUT_DIR)
+        self.index_cards = build_index_cards(self.stats, INDEX_CARDS)
+        write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts)
+        write_dataset(self.graph, void_description(self.stats, len(self.shards)), OUTPUT_DIR / DATASET_FILE)
         if not limit:
             copy_static(STATIC_DIR, OUTPUT_DIR)
 

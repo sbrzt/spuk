@@ -15,6 +15,7 @@ from src.entity_model import Entity
 from src.stats_collector import make_shortener
 from urllib.parse import quote
 from src.path_resolver import entity_href
+from src.void import DATASET_FILE
 from src.settings import (
     DATASET,
     DUMP_PATH,
@@ -75,7 +76,7 @@ class HTMLRenderer:
             title="Index",
             cards=cards,
             charts=charts,
-            dump_path=DUMP_PATH,
+            dataset_file=DATASET_FILE,
             base_url="",
             docs_pages=self.docs_pages
         )

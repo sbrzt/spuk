@@ -21,15 +21,14 @@
       <p><strong>License:</strong> <a href="{{ dataset.license }}">{{ dataset.license_label }}</a></p>
       {% endif %}
       <div class="buttons">
-        <a class="button is-link" href="{{ dump_path | urlencode }}" download>Download the dataset</a>
-        <a class="button" href="void.ttl">Dataset description (VoID)</a>
+        <a class="button is-link" href="{{ dataset_file | urlencode }}" download>Download the dataset (TriG, with its description)</a>
       </div>
     </div>
 
     <div class="grid">
       {% for card in cards %}
       <div class="box cell">
-        <p class="title is-2 mb-1">{{ "{:,}".format(card.value) }}</p>
+        <p class="title is-2 mb-1">{{ "{:,}".format(card.value) if card.value is number else card.value }}</p>
         <p class="is-size-6 has-text-grey-dark">{{ card.label }}</p>
       </div>
       {% endfor %}

@@ -1,34 +1,77 @@
 # src/void.py
 #
-# The machine-readable description of the published dataset (VoID).
+# The machine-readable description of the published dataset (VoID, DCAT, DQV).
+# It is published together with the data, in one TriG file (DATASET_FILE): the
+# data in the named graph <...#dataset>, the description in <...#description>.
 
-from rdflib import Graph, Literal, URIRef, RDF
-from rdflib.namespace import DC, DCTERMS, FOAF, OWL, VOID
-from urllib.parse import quote
-from src.settings import DATASET, DUMP_PATH, GRAPH_SOURCE, SITE_URL
+from collections import defaultdict
+from typing import Optional
+from rdflib import Graph, Literal, Namespace, URIRef, RDF
+from rdflib.namespace import DC, DCAT, DCTERMS, FOAF, OWL, SKOS, VOID, XSD
+from src.settings import DATASET, GRAPH_SOURCE, LABEL_PATH, SITE_URL
 from src.stats_collector import GraphStats
 
-VOID_FILE = "void.ttl"
-FORMATS = ("Turtle", "N-Triples", "RDF_XML", "JSON-LD")
+DATASET_FILE = "dataset.trig"
+FORMATS = ("Turtle", "N-Triples", "RDF_XML", "JSON-LD", "TriG")
+# Statistics core VoID has no terms for: https://www.ldf.fi/void-ext
+VOID_EXT = Namespace("http://ldf.fi/void-ext#")
+DQV = Namespace("http://www.w3.org/ns/dqv#")
 
 
 def _is_iri(value: str) -> bool:
     return value.startswith(("http://", "https://"))
 
 
-def void_description(stats: GraphStats) -> Graph:
-    site = SITE_URL.rstrip("/") + "/"
-    dataset = URIRef(f"{site}{VOID_FILE}#dataset")
+def site_root() -> str:
+    return SITE_URL.rstrip("/") + "/"
+
+
+def dataset_iri() -> URIRef:
+    """The dataset, and the name of the graph that holds its data."""
+    return URIRef(f"{site_root()}{DATASET_FILE}#dataset")
+
+
+def description_iri() -> URIRef:
+    """The description of the dataset, and the name of the graph that holds it."""
+    return URIRef(f"{site_root()}{DATASET_FILE}#description")
+
+
+def void_description(stats: GraphStats, documents: Optional[int] = None) -> Graph:
+    """`documents`: how many shards the entities are published in."""
+    site = site_root()
+    base = site + DATASET_FILE
+    dataset = dataset_iri()
     graph = Graph(bind_namespaces="none")
-    for prefix, namespace in (("void", VOID), ("dcterms", DCTERMS), ("dc", DC), ("foaf", FOAF), ("owl", OWL)):
+    for prefix, namespace in (
+        ("void", VOID), ("void-ext", VOID_EXT), ("dcat", DCAT), ("dqv", DQV), ("dcterms", DCTERMS),
+        ("dc", DC), ("foaf", FOAF), ("owl", OWL), ("skos", SKOS), ("xsd", XSD),
+    ):
         graph.bind(prefix, namespace)
 
     def add(predicate, value):
         graph.add((dataset, predicate, value))
 
+    def add_term(term, value):
+        # dcterms:creator (publisher, source, subject) takes a resource; a plain name needs dc:creator.
+        if _is_iri(value):
+            add(DCTERMS[term], URIRef(value))
+        else:
+            add(DC[term], Literal(value))
+
+    graph.add((description_iri(), RDF.type, VOID.DatasetDescription))
+    graph.add((description_iri(), FOAF.primaryTopic, dataset))
     add(RDF.type, VOID.Dataset)
+    add(RDF.type, DCAT.Dataset)
     add(FOAF.homepage, URIRef(site))
-    add(VOID.dataDump, URIRef(site + quote(DUMP_PATH)))
+    add(DCAT.landingPage, URIRef(site))
+    # The dump is this very file, so its size cannot be in it.
+    add(VOID.dataDump, URIRef(base))
+    distribution = URIRef(f"{base}#distribution")
+    add(DCAT.distribution, distribution)
+    graph.add((distribution, RDF.type, DCAT.Distribution))
+    graph.add((distribution, DCAT.downloadURL, URIRef(base)))
+    graph.add((distribution, DCAT.accessURL, URIRef(base)))
+    graph.add((distribution, DCAT.mediaType, URIRef("https://www.iana.org/assignments/media-types/application/trig")))
     if GRAPH_SOURCE["type"] == "sparql":
         add(VOID.sparqlEndpoint, URIRef(GRAPH_SOURCE["sparql_endpoint"]))
     for name in FORMATS:
@@ -41,48 +84,103 @@ def void_description(stats: GraphStats) -> Graph:
         add(OWL.versionInfo, Literal(DATASET["version"]))
     if DATASET["date"]:
         add(DCTERMS.issued, Literal(DATASET["date"]))
+    if DATASET["modified"]:
+        add(DCTERMS.modified, Literal(DATASET["modified"]))
     if DATASET["license"]:
         add(DCTERMS.license, URIRef(DATASET["license"]))
     for creator in DATASET["creators"]:
-        # dcterms:creator takes a resource; a plain name needs dc:creator.
-        if _is_iri(creator):
-            add(DCTERMS.creator, URIRef(creator))
-        else:
-            add(DC.creator, Literal(creator))
+        add_term("creator", creator)
+    if DATASET["publisher"]:
+        add_term("publisher", DATASET["publisher"])
+    for source in DATASET["sources"]:
+        add_term("source", source)
+    for subject in DATASET["subjects"]:
+        add_term("subject", subject)
+    for keyword in DATASET["keywords"]:
+        add(DCAT.keyword, Literal(keyword))
+    if stats.uri_space:
+        add(VOID.uriSpace, Literal(stats.uri_space))
+    for uri in stats.example_resources:
+        add(VOID.exampleResource, uri)
 
     add(VOID.triples, Literal(stats.total_triples))
     add(VOID.entities, Literal(len(stats.unique_entities)))
     add(VOID.properties, Literal(len(stats.unique_properties)))
     add(VOID.classes, Literal(sum(isinstance(c, URIRef) for c in stats.unique_classes)))
+    add(VOID.distinctSubjects, Literal(stats.distinct_subjects))
+    add(VOID.distinctObjects, Literal(stats.distinct_objects))
+    if documents is not None:
+        add(VOID.documents, Literal(documents))
+    add(VOID_EXT.distinctLiterals, Literal(stats.distinct_literals))
+    add(VOID_EXT.distinctBlankNodes, Literal(stats.distinct_blank_nodes))
     for namespace in stats.schema_vocabularies:
         if _is_iri(namespace):
             # VoID wants the IRI of the vocabulary without the final hash.
             add(VOID.vocabulary, URIRef(namespace.removesuffix("#")))
     # Partitions get IRIs, not blank nodes, so that every build writes the same file.
+    # Inside a class partition, one property partition per property its entities
+    # use: distinctSubjects / entities is how complete that property is.
+    used = defaultdict(list)
+    for (cls, prop), count in sorted(stats.class_properties.items()):
+        used[cls].append((prop, count))
     for i, (cls, count) in enumerate(sorted(stats.class_entity_counts.items()), 1):
-        partition = URIRef(f"{site}{VOID_FILE}#class-{i}")
+        partition = URIRef(f"{base}#class-{i}")
         add(VOID.classPartition, partition)
         graph.add((partition, VOID["class"], cls))
         graph.add((partition, VOID.entities, Literal(count)))
+        for j, (prop, users) in enumerate(used[cls], 1):
+            sub = URIRef(f"{base}#class-{i}-property-{j}")
+            graph.add((partition, VOID.propertyPartition, sub))
+            graph.add((sub, VOID.property, prop))
+            graph.add((sub, VOID.distinctSubjects, Literal(users)))
     for i, (prop, count) in enumerate(sorted(stats.property_counts.items()), 1):
-        partition = URIRef(f"{site}{VOID_FILE}#property-{i}")
+        partition = URIRef(f"{base}#property-{i}")
         add(VOID.propertyPartition, partition)
         graph.add((partition, VOID.property, prop))
         graph.add((partition, VOID.triples, Literal(count)))
+    for i, (datatype, count) in enumerate(sorted(stats.datatype_counts.items()), 1):
+        partition = URIRef(f"{base}#datatype-{i}")
+        add(VOID_EXT.datatypePartition, partition)
+        graph.add((partition, VOID_EXT.datatype, datatype))
+        graph.add((partition, VOID.triples, Literal(count)))
+    for i, (language, count) in enumerate(sorted(stats.language_counts.items()), 1):
+        partition = URIRef(f"{base}#language-{i}")
+        add(VOID_EXT.languagePartition, partition)
+        graph.add((partition, VOID_EXT.language, Literal(language)))
+        graph.add((partition, VOID.triples, Literal(count)))
     # Controlled vocabularies are not void:vocabulary, which is for the ones that
-    # define properties and classes. A linkset has one property and one target.
-    links = {key: n for key, n in stats.linkset_counts.items() if _is_iri(key[1])}
+    # define properties and classes. Other datasets are the namespaces that other
+    # properties point to outside the dataset's URI space. A linkset has one
+    # property and one target.
+    controlled = {key: n for key, n in stats.linkset_counts.items() if _is_iri(key[1])}
+    links = {**{key: n for key, n in stats.link_counts.items() if _is_iri(key[1])}, **controlled}
     targets = {}
-    for i, namespace in enumerate(sorted({namespace for _, namespace in links}), 1):
-        targets[namespace] = URIRef(f"{site}{VOID_FILE}#controlled-vocabulary-{i}")
-        graph.add((targets[namespace], RDF.type, VOID.Dataset))
-        graph.add((targets[namespace], VOID.uriSpace, Literal(namespace)))
+    for kind, keys in (("controlled-vocabulary", controlled), ("linked-dataset", links)):
+        for i, namespace in enumerate(sorted({namespace for _, namespace in keys} - set(targets)), 1):
+            targets[namespace] = URIRef(f"{base}#{kind}-{i}")
+            graph.add((targets[namespace], RDF.type, VOID.Dataset))
+            graph.add((targets[namespace], VOID.uriSpace, Literal(namespace)))
     for i, ((prop, namespace), count) in enumerate(sorted(links.items()), 1):
-        linkset = URIRef(f"{site}{VOID_FILE}#linkset-{i}")
+        linkset = URIRef(f"{base}#linkset-{i}")
         add(VOID.subset, linkset)
         graph.add((linkset, RDF.type, VOID.Linkset))
         graph.add((linkset, VOID.subjectsTarget, dataset))
         graph.add((linkset, VOID.objectsTarget, targets[namespace]))
         graph.add((linkset, VOID.linkPredicate, prop))
         graph.add((linkset, VOID.triples, Literal(count)))
+    # Understandability (Zaveri et al.): how many entities have a display name.
+    labels = stats.labels
+    if labels and labels[1] and LABEL_PATH:
+        metric = URIRef(f"{base}#label-coverage")
+        graph.add((metric, RDF.type, DQV.Metric))
+        graph.add((metric, SKOS.definition, Literal(
+            "Share of the entities that have a display name, found by following the "
+            "properties " + " / ".join(f"<{p}>" for p in LABEL_PATH) + ".", lang="en")))
+        graph.add((metric, DQV.expectedDataType, XSD.decimal))
+        measurement = URIRef(f"{base}#label-coverage-measurement")
+        add(DQV.hasQualityMeasurement, measurement)
+        graph.add((measurement, RDF.type, DQV.QualityMeasurement))
+        graph.add((measurement, DQV.computedOn, dataset))
+        graph.add((measurement, DQV.isMeasurementOf, metric))
+        graph.add((measurement, DQV.value, Literal(f"{labels[0] / labels[1]:.4f}", datatype=XSD.decimal)))
     return graph

@@ -4,14 +4,17 @@ import os
 import json
 import shutil
 from pathlib import Path
-from rdflib import URIRef, Graph
+from rdflib import Dataset, URIRef, Graph
+from rdflib.namespace import DCTERMS, VOID
 from itertools import islice
-from typing import Iterable, List
+from typing import Iterable, List, Tuple
+from urllib.parse import quote
 from src.path_resolver import get_shard_output_files
 from src.html_renderer import HTMLRenderer
 from src.rdf_serializer import RDFSerializer
 from src.entity_model import Entity
-from src.settings import BUILT_DUMP, GRAPH_SOURCE
+from src.settings import BUILT_DUMP, DATASET, GRAPH_SOURCE
+from src.void import dataset_iri, description_iri, site_root
 
 
 def clean_output_dir(output_dir: Path) -> None:
@@ -60,7 +63,8 @@ def entity_row(entity: Entity) -> list:
     ]
 
 
-def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, renderer: HTMLRenderer) -> None:
+def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, renderer: HTMLRenderer) -> Tuple[int, int]:
+    """Returns (entities with a display name, entities)."""
     write_html_file(renderer.render_entities(), output_dir / "entities.html")
     index_dir = output_dir / "entities"
     index_dir.mkdir(parents=True, exist_ok=True)
@@ -69,10 +73,11 @@ def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, render
     )
     type_ids = {}
     counts = []
-    total = chunks = 0
+    total = chunks = labelled = 0
     rows = iter(rows)
     while chunk := list(islice(rows, ENTITIES_CHUNK)):
         for row in chunk:
+            labelled += row[6] is not None
             row[2] = [type_ids.setdefault(t, len(type_ids)) for t in row[2]]
             counts += [0] * (len(type_ids) - len(counts))
             for i in row[2]:
@@ -88,6 +93,18 @@ def write_entities_index(rows: Iterable[list], shorten, output_dir: Path, render
         "labels": [shorten(t) for t in type_ids],
         "counts": counts,
     }, "index.json")
+    return labelled, total
+
+
+def write_class_properties(class_properties, class_entity_counts, shorten, output_dir: Path) -> None:
+    """entities/properties.json: for each class, how many of its entities use each property."""
+    used = {}
+    for (cls, prop), n in sorted(class_properties.items(), key=lambda item: (-item[1], item[0])):
+        used.setdefault(str(cls), {"entities": class_entity_counts[cls], "properties": []})
+        used[str(cls)]["properties"].append([str(prop), shorten(prop), n])
+    (output_dir / "entities" / "properties.json").write_text(
+        json.dumps(used, separators=(",", ":"), ensure_ascii=False), encoding="utf-8"
+    )
 
 
 def write_shard(shard: str, entities: List[Entity], output_dir: Path, renderer: HTMLRenderer, serializer: RDFSerializer) -> None:
@@ -96,16 +113,45 @@ def write_shard(shard: str, entities: List[Entity], output_dir: Path, renderer: 
     paths["html"].parent.mkdir(parents=True, exist_ok=True)
     write_html_file(renderer.render_shard(shard, entities), paths.pop("html"))
     subgraph = Graph(bind_namespaces="none")
-    for prefix, namespace in entities[0].graph.namespaces():
+    for prefix, namespace in (*entities[0].graph.namespaces(), ("void", VOID), ("dcterms", DCTERMS)):
         subgraph.bind(prefix, namespace, override=False)
     for entity in entities:
         for triple in entity.subject_triples + entity.object_triples:
             subgraph.add(triple)
-    serializer.serialize_entity(None, None, paths, subgraph)
+    # Each RDF document states its license and the dataset it belongs to.
+    for extension, path in paths.items():
+        document = URIRef(f"{site_root()}{quote(shard)}.{extension}")
+        about = [(document, VOID.inDataset, dataset_iri())]
+        if DATASET["license"]:
+            about.append((document, DCTERMS.license, URIRef(DATASET["license"])))
+        for triple in about:
+            subgraph.add(triple)
+        serializer.serialize_entity(None, None, {extension: path}, subgraph)
+        for triple in about:
+            subgraph.remove(triple)
 
 
 def write_dump(graph: Graph, output_dir: Path) -> None:
     graph.serialize(destination=output_dir / BUILT_DUMP, format="nt", encoding="utf-8")
+
+
+def write_dataset(graph: Graph, description: Graph, path: Path) -> None:
+    """
+    One TriG file with the description and the data, each in its own named
+    graph. The data is written as N-Triples lines, valid TriG that streams
+    instead of building the whole pretty-printed file in memory.
+    """
+    head = Dataset()
+    for prefix, namespace in description.namespaces():
+        head.bind(prefix, namespace)
+    described = head.graph(description_iri())
+    for triple in description:
+        described.add(triple)
+    with open(path, "wb") as stream:
+        stream.write(head.serialize(format="trig", encoding="utf-8"))
+        stream.write(f"\n<{dataset_iri()}> {{\n".encode("utf-8"))
+        graph.serialize(destination=stream, format="nt", encoding="utf-8")
+        stream.write(b"}\n")
 
 
 RESERVED_PAGES = {"index", "query", "entities", "void", "dump"}
