@@ -36,8 +36,8 @@ def write_html_file(content: str, output_path: Path) -> None:
     output_path.write_text(content, encoding="utf-8")
 
 
-def write_index_html(output_dir: Path, renderer: HTMLRenderer, cards, charts) -> None:
-    html_content = renderer.render_index(cards, charts)
+def write_index_html(output_dir: Path, renderer: HTMLRenderer, cards, charts, quality=()) -> None:
+    html_content = renderer.render_index(cards, charts, quality)
     output_path = output_dir / "index.html"
     write_html_file(html_content, output_path)
 

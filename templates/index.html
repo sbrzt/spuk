@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_hero.html" import render_hero %}
+{% macro link_or_text(value) %}{% if value.startswith(("http://", "https://")) %}<a href="{{ value }}">{{ value }}</a>{% else %}{{ value }}{% endif %}{% endmacro %}
 
   {% block content %}
 
@@ -12,13 +13,36 @@
       {% if dataset.creators %}
       <p>
         <strong>Created by:</strong>
-        {% for creator in dataset.creators %}
-        {% if creator.startswith(("http://", "https://")) %}<a href="{{ creator }}">{{ creator }}</a>{% else %}{{ creator }}{% endif %}{{ ", " if not loop.last }}
-        {% endfor %}
+        {% for creator in dataset.creators %}{{ link_or_text(creator) }}{{ ", " if not loop.last }}{% endfor %}
       </p>
       {% endif %}
       {% if dataset.license %}
       <p><strong>License:</strong> <a href="{{ dataset.license }}">{{ dataset.license_label }}</a></p>
+      {% endif %}
+      {% if dataset.identifier %}<p><strong>Identifier:</strong> {{ link_or_text(dataset.identifier) }}</p>{% endif %}
+      {% if dataset.contact_name or dataset.contact_email or dataset.contact_url %}
+      <p>
+        <strong>Contact:</strong>
+        {{ dataset.contact_name }}
+        {% if dataset.contact_email %}<a href="mailto:{{ dataset.contact_email }}">{{ dataset.contact_email }}</a>{% endif %}
+        {% if dataset.contact_url %}<a href="{{ dataset.contact_url }}">{{ dataset.contact_url }}</a>{% endif %}
+      </p>
+      {% endif %}
+      {% if dataset.spatial %}
+      <p><strong>Spatial coverage:</strong> {% for place in dataset.spatial %}{{ link_or_text(place) }}{{ ", " if not loop.last }}{% endfor %}</p>
+      {% endif %}
+      {% if dataset.temporal_start or dataset.temporal_end %}
+      <p><strong>Time period:</strong> {{ dataset.temporal_start }} – {{ dataset.temporal_end }}</p>
+      {% endif %}
+      <p><strong>Formats:</strong> {{ formats | join(", ") }}</p>
+      {% if dataset.conforms_to %}
+      <p><strong>Conforms to:</strong> {% for standard in dataset.conforms_to %}{{ link_or_text(standard) }}{{ ", " if not loop.last }}{% endfor %}</p>
+      {% endif %}
+      {% if quality %}
+      <p><strong>Data quality:</strong></p>
+      <ul>
+        {% for m in quality %}<li>{{ m.dimension | capitalize }}: {{ m.display }}.</li>{% endfor %}
+      </ul>
       {% endif %}
       <div class="buttons">
         <a class="button is-link" href="{{ dump_path | urlencode }}" download>Download the dataset</a>

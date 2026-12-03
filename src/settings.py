@@ -49,6 +49,14 @@ DATASET = {
     "subjects": _dataset.get("subjects", []),
     "keywords": _dataset.get("keywords", []),
     "uri_space": _dataset.get("uri_space", ""),
+    "identifier": _dataset.get("identifier", ""),
+    "contact_name": _dataset.get("contact_name", ""),
+    "contact_email": _dataset.get("contact_email", ""),
+    "contact_url": _dataset.get("contact_url", ""),
+    "spatial": _dataset.get("spatial", []),
+    "temporal_start": _dataset.get("temporal_start", ""),
+    "temporal_end": _dataset.get("temporal_end", ""),
+    "conforms_to": _dataset.get("conforms_to", []),
 }
 
 # --- Shard configuration ---

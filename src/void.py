@@ -7,13 +7,15 @@
 # and the description get their IRIs from DESCRIPTION_FILE, which is small to
 # fetch; the data alone is also published, as DUMP_PATH.
 
+import re
 from collections import defaultdict
+from datetime import date
+from decimal import Decimal
 from pathlib import Path, PurePosixPath
-from typing import Optional
+from typing import List, NamedTuple, Optional
 from urllib.parse import quote
 from rdflib import Graph, Literal, Namespace, URIRef, RDF
 from rdflib.namespace import DC, DCAT, DCTERMS, FOAF, OWL, SKOS, VOID, XSD
-from src.purl import MIME_TYPES
 from src.settings import BUILT_DUMP, DATASET, DUMP_PATH, GRAPH_SOURCE, LABEL_PATH, OUTPUT_DIR, SITE_URL
 from src.stats_collector import GraphStats
 
@@ -23,6 +25,60 @@ FORMATS = ("Turtle", "N-Triples", "RDF_XML", "JSON-LD", "TriG")
 # Statistics core VoID has no terms for: https://www.ldf.fi/void-ext
 VOID_EXT = Namespace("http://ldf.fi/void-ext#")
 DQV = Namespace("http://www.w3.org/ns/dqv#")
+# The quality dimensions of Zaveri et al., as published with DQV.
+LDQD = Namespace("http://www.w3.org/2016/05/ldqd#")
+VCARD = Namespace("http://www.w3.org/2006/vcard/ns#")
+# Formats of the downloads, by file extension: media type and EU file type.
+FILE_TYPES = {
+    "ttl": ("text/turtle", "RDF_TURTLE"),
+    "nt": ("application/n-triples", "RDF_N_TRIPLES"),
+    "xml": ("application/rdf+xml", "RDF_XML"),
+    "jsonld": ("application/ld+json", "JSON_LD"),
+    "trig": ("application/trig", "RDF_TRIG"),
+}
+
+
+class Measurement(NamedTuple):
+    """A data quality metric SPUK computes, and its value for this dataset."""
+    name: str
+    dimension: str      # local name in LDQD
+    definition: str
+    value: object       # int or Decimal
+    display: str        # for people
+
+
+def quality_measurements(stats: GraphStats) -> List[Measurement]:
+    measurements = []
+    if stats.labels and stats.labels[1] and LABEL_PATH:
+        share = stats.labels[0] / stats.labels[1]
+        measurements.append(Measurement(
+            "label-coverage", "understandability",
+            "Share of the entities that have a display name, found by following the properties "
+            + " / ".join(f"<{p}>" for p in LABEL_PATH) + ".",
+            # Rounded down, so that 100% means every entity.
+            Decimal(f"{int(share * 10_000) / 10_000:.4f}"),
+            f"{int(share * 100)}% of entities have a display name",
+        ))
+    if stats.uri_space:
+        n = len(stats.dangling_iris)
+        measurements.append(Measurement(
+            "undescribed-iris", "completeness",
+            f"Number of IRIs in the URI space ({stats.uri_space}) that statements point to "
+            "but that the dataset does not describe.",
+            n, f"{n:,} IRI(s) referred to but not described",
+        ))
+    return measurements
+
+
+def _date(value) -> Literal:
+    """A date as written in config.toml: a TOML date, a year (1522) or a year and month ("1522-09")."""
+    if isinstance(value, date):
+        return Literal(value)
+    if re.fullmatch(r"-?\d{4}", str(value)):
+        return Literal(str(value), datatype=XSD.gYear)
+    if re.fullmatch(r"-?\d{4}-\d{2}", str(value)):
+        return Literal(str(value), datatype=XSD.gYearMonth)
+    return Literal(str(value))
 
 
 def _is_iri(value: str) -> bool:
@@ -50,8 +106,8 @@ def void_description(stats: GraphStats, documents: Optional[int] = None) -> Grap
     dataset = dataset_iri()
     graph = Graph(bind_namespaces="none")
     for prefix, namespace in (
-        ("void", VOID), ("void-ext", VOID_EXT), ("dcat", DCAT), ("dqv", DQV), ("dcterms", DCTERMS),
-        ("dc", DC), ("foaf", FOAF), ("owl", OWL), ("skos", SKOS), ("xsd", XSD),
+        ("void", VOID), ("void-ext", VOID_EXT), ("dcat", DCAT), ("dqv", DQV), ("ldqd", LDQD), ("dcterms", DCTERMS),
+        ("dc", DC), ("foaf", FOAF), ("owl", OWL), ("skos", SKOS), ("vcard", VCARD), ("xsd", XSD),
     ):
         graph.bind(prefix, namespace)
 
@@ -74,10 +130,8 @@ def void_description(stats: GraphStats, documents: Optional[int] = None) -> Grap
     # Two dumps: the data alone, and the data with this description (TriG). The
     # TriG file holds its own description, so its size cannot be in it.
     local_dump = OUTPUT_DIR / BUILT_DUMP if DUMP_PATH == BUILT_DUMP else Path(GRAPH_SOURCE["file_path"])
-    for name, path, mime, local in (
-        ("dump", DUMP_PATH, MIME_TYPES.get(PurePosixPath(DUMP_PATH).suffix[1:]), local_dump),
-        ("dump-with-description", DATASET_FILE, "application/trig", None),
-    ):
+    for name, path, local in (("dump", DUMP_PATH, local_dump), ("dump-with-description", DATASET_FILE, None)):
+        mime, file_type = FILE_TYPES.get(PurePosixPath(path).suffix[1:], (None, None))
         dump = URIRef(site + quote(path))
         add(VOID.dataDump, dump)
         distribution = URIRef(f"{base}#{name}")
@@ -87,6 +141,7 @@ def void_description(stats: GraphStats, documents: Optional[int] = None) -> Grap
         graph.add((distribution, DCAT.accessURL, dump))
         if mime:
             graph.add((distribution, DCAT.mediaType, URIRef(f"https://www.iana.org/assignments/media-types/{mime}")))
+            graph.add((distribution, DCTERMS["format"], URIRef(f"http://publications.europa.eu/resource/authority/file-type/{file_type}")))
         if local and local.is_file():
             graph.add((distribution, DCAT.byteSize, Literal(local.stat().st_size, datatype=XSD.nonNegativeInteger)))
     if GRAPH_SOURCE["type"] == "sparql":
@@ -115,6 +170,36 @@ def void_description(stats: GraphStats, documents: Optional[int] = None) -> Grap
         add_term("subject", subject)
     for keyword in DATASET["keywords"]:
         add(DCAT.keyword, Literal(keyword))
+    if DATASET["identifier"]:
+        add(DCTERMS.identifier, Literal(DATASET["identifier"]))
+    if DATASET["contact_name"] or DATASET["contact_email"] or DATASET["contact_url"]:
+        contact = URIRef(f"{base}#contact-point")
+        add(DCAT.contactPoint, contact)
+        graph.add((contact, RDF.type, VCARD.Kind))
+        if DATASET["contact_name"]:
+            graph.add((contact, VCARD.fn, Literal(DATASET["contact_name"])))
+        if DATASET["contact_email"]:
+            graph.add((contact, VCARD.hasEmail, URIRef("mailto:" + DATASET["contact_email"])))
+        if DATASET["contact_url"]:
+            graph.add((contact, VCARD.hasURL, URIRef(DATASET["contact_url"])))
+    for i, place in enumerate(DATASET["spatial"], 1):
+        if _is_iri(place):
+            add(DCTERMS.spatial, URIRef(place))
+        else:
+            location = URIRef(f"{base}#spatial-{i}")
+            add(DCTERMS.spatial, location)
+            graph.add((location, RDF.type, DCTERMS.Location))
+            graph.add((location, SKOS.prefLabel, Literal(place)))
+    if DATASET["temporal_start"] or DATASET["temporal_end"]:
+        period = URIRef(f"{base}#temporal")
+        add(DCTERMS.temporal, period)
+        graph.add((period, RDF.type, DCTERMS.PeriodOfTime))
+        if DATASET["temporal_start"]:
+            graph.add((period, DCAT.startDate, _date(DATASET["temporal_start"])))
+        if DATASET["temporal_end"]:
+            graph.add((period, DCAT.endDate, _date(DATASET["temporal_end"])))
+    for standard in DATASET["conforms_to"]:
+        add(DCTERMS.conformsTo, URIRef(standard))
     if stats.uri_space:
         add(VOID.uriSpace, Literal(stats.uri_space))
     for uri in stats.example_resources:
@@ -185,19 +270,18 @@ def void_description(stats: GraphStats, documents: Optional[int] = None) -> Grap
         graph.add((linkset, VOID.objectsTarget, targets[namespace]))
         graph.add((linkset, VOID.linkPredicate, prop))
         graph.add((linkset, VOID.triples, Literal(count)))
-    # Understandability (Zaveri et al.): how many entities have a display name.
-    labels = stats.labels
-    if labels and labels[1] and LABEL_PATH:
-        metric = URIRef(f"{base}#label-coverage")
+    # Data quality, in the dimensions of Zaveri et al.
+    for m in quality_measurements(stats):
+        metric = URIRef(f"{base}#{m.name}")
         graph.add((metric, RDF.type, DQV.Metric))
-        graph.add((metric, SKOS.definition, Literal(
-            "Share of the entities that have a display name, found by following the "
-            "properties " + " / ".join(f"<{p}>" for p in LABEL_PATH) + ".", lang="en")))
-        graph.add((metric, DQV.expectedDataType, XSD.decimal))
-        measurement = URIRef(f"{base}#label-coverage-measurement")
+        graph.add((metric, DQV.inDimension, LDQD[m.dimension]))
+        graph.add((metric, SKOS.definition, Literal(m.definition, lang="en")))
+        value = Literal(m.value)
+        graph.add((metric, DQV.expectedDataType, value.datatype))
+        measurement = URIRef(f"{base}#{m.name}-measurement")
         add(DQV.hasQualityMeasurement, measurement)
         graph.add((measurement, RDF.type, DQV.QualityMeasurement))
         graph.add((measurement, DQV.computedOn, dataset))
         graph.add((measurement, DQV.isMeasurementOf, metric))
-        graph.add((measurement, DQV.value, Literal(f"{labels[0] / labels[1]:.4f}", datatype=XSD.decimal)))
+        graph.add((measurement, DQV.value, value))
     return graph

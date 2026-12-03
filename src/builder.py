@@ -32,7 +32,7 @@ from src.filesystem import (
     copy_static, clean_output_dir, write_documentation_html,
     list_doc_files, doc_title, shard_output_files_exist, write_dataset, write_dump, RESERVED_PAGES
 )
-from src.void import DATASET_FILE, DESCRIPTION_FILE, void_description
+from src.void import DATASET_FILE, DESCRIPTION_FILE, quality_measurements, void_description
 from src.manifest import hash_templates, hash_shard, load_manifest, save_manifest
 from tqdm import tqdm
 
@@ -171,7 +171,7 @@ class SiteBuilder:
         # After the shards, which count the properties each class uses and the entities with a name.
         write_class_properties(self.stats.class_properties, self.stats.class_entity_counts, shorten, OUTPUT_DIR)
         self.index_cards = build_index_cards(self.stats, INDEX_CARDS)
-        write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts)
+        write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts, quality_measurements(self.stats))
         description = void_description(self.stats, len(self.shards))
         description.serialize(OUTPUT_DIR / DESCRIPTION_FILE, format="turtle", encoding="utf-8")
         write_dataset(self.graph, description, OUTPUT_DIR / DATASET_FILE)

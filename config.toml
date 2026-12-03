@@ -23,6 +23,14 @@ documentation_dir = "documentation"
 #   modified  date of the last change to the dataset, without quotes
 #   license   IRI of the license of the dataset. Also written into every RDF
 #             file of the site, with a link back to void.ttl
+#   identifier  persistent identifier of the dataset, e.g. a DOI. Also in the
+#             citation of each entity
+#   contact_name, contact_email, contact_url  who answers questions about it
+#   spatial   places it covers: IRIs (e.g. GeoNames, Wikidata) or names
+#   temporal_start, temporal_end  period it covers: a year (1522), a year and
+#             month ("1522-09") or a date without quotes (1522-09-11)
+#   conforms_to  IRIs of the standards, ontologies or SHACL shapes the data
+#             follows
 # The following only go into void.ttl (and dataset.trig):
 #   publisher  name or IRI of who publishes the dataset
 #   sources    names or IRIs of the datasets or documents it was derived from
@@ -42,6 +50,14 @@ date = ""
 modified = ""
 license = "https://creativecommons.org/licenses/by/4.0/"
 license_label = "CC BY 4.0"
+identifier = ""
+contact_name = ""
+contact_email = ""
+contact_url = ""
+spatial = []
+temporal_start = ""
+temporal_end = ""
+conforms_to = []
 publisher = ""
 sources = []
 subjects = []

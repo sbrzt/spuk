@@ -179,7 +179,8 @@ def test_void_description(monkeypatch):
     from rdflib import Literal
     from datetime import date
     from collections import Counter
-    from rdflib.namespace import DC, DCAT, DCTERMS, FOAF, OWL, VOID, XSD
+    from decimal import Decimal
+    from rdflib.namespace import DC, DCAT, DCTERMS, FOAF, OWL, SKOS, VOID, XSD
     from src import void
 
     monkeypatch.setattr(void, "SITE_URL", "https://example.org/kg")
@@ -188,6 +189,9 @@ def test_void_description(monkeypatch):
         "creators": ["Ada", "https://orcid.org/0000-0000-0000-0000"], "modified": date(2026, 12, 5),
         "publisher": "Some Lab", "sources": ["https://example.org/source"],
         "subjects": ["http://www.wikidata.org/entity/Q735", "manuscripts"], "keywords": ["art"],
+        "identifier": "10.5281/zenodo.1", "contact_name": "Help desk", "contact_email": "help@example.org",
+        "contact_url": "", "spatial": ["https://sws.geonames.org/3181928/", "Bologna"],
+        "temporal_start": 1522, "temporal_end": date(1605, 5, 4), "conforms_to": ["http://www.cidoc-crm.org/cidoc-crm/"],
     })
     stats = lambda: collect_graph_stats(stats_graph(), "http://example.org/")
     monkeypatch.setattr(void, "LABEL_PATH", ["http://example.org/name"])
@@ -242,8 +246,26 @@ def test_void_description(monkeypatch):
     thing = next(p for p in graph.objects(dataset, VOID.classPartition) if graph.value(p, VOID["class"]) == URIRef("http://example.org/Thing"))
     [used] = graph.objects(thing, VOID.propertyPartition)
     assert (graph.value(used, VOID.property), graph.value(used, VOID.distinctSubjects).toPython()) == (URIRef("http://example.org/knows"), 1)
-    measurement = one(void.DQV.hasQualityMeasurement)
-    assert graph.value(measurement, void.DQV.value) == Literal("0.2500", datatype=XSD.decimal)
+    measurements = {
+        graph.value(graph.value(m, void.DQV.isMeasurementOf), void.DQV.inDimension): graph.value(m, void.DQV.value).toPython()
+        for m in graph.objects(dataset, void.DQV.hasQualityMeasurement)
+    }
+    assert measurements == {void.LDQD.understandability: Decimal("0.25"), void.LDQD.completeness: 0}
+
+    assert one(DCTERMS.identifier) == Literal("10.5281/zenodo.1")
+    contact = one(DCAT.contactPoint)
+    assert graph.value(contact, void.VCARD.hasEmail) == URIRef("mailto:help@example.org")
+    assert graph.value(contact, void.VCARD.fn) == Literal("Help desk") and graph.value(contact, void.VCARD.hasURL) is None
+    places = set(graph.objects(dataset, DCTERMS.spatial))
+    assert URIRef("https://sws.geonames.org/3181928/") in places
+    assert {graph.value(p, SKOS.prefLabel) for p in places} - {None} == {Literal("Bologna")}
+    period = one(DCTERMS.temporal)
+    assert graph.value(period, DCAT.startDate) == Literal("1522", datatype=XSD.gYear)
+    assert graph.value(period, DCAT.endDate) == Literal("1605-05-04", datatype=XSD.date)
+    assert one(DCTERMS.conformsTo) == URIRef("http://www.cidoc-crm.org/cidoc-crm/")
+    formats = {graph.value(d, DCTERMS["format"]) for d in graph.objects(dataset, DCAT.distribution)}
+    eu = "http://publications.europa.eu/resource/authority/file-type/"
+    assert formats == {URIRef(eu + "RDF_N_TRIPLES"), URIRef(eu + "RDF_TRIG")}
     # ex:knows points out of the URI space once: a linkset to another dataset.
     [linkset] = graph.objects(dataset, VOID.subset)
     target = graph.value(linkset, VOID.objectsTarget)

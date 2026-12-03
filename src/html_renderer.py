@@ -15,7 +15,7 @@ from src.entity_model import Entity
 from src.stats_collector import make_shortener
 from urllib.parse import quote
 from src.path_resolver import entity_href
-from src.void import DATASET_FILE, DESCRIPTION_FILE
+from src.void import DATASET_FILE, DESCRIPTION_FILE, FORMATS
 from src.settings import (
     DATASET,
     DUMP_PATH,
@@ -35,7 +35,7 @@ def entity_citation(label: str | None, type_label: str | None) -> str:
     version = f"version {DATASET['version']}" if DATASET["version"] else ""
     head = " ".join(filter(None, ["; ".join(DATASET["creators"]), year]))
     title = " ".join(filter(None, [label, f"[{type_label}]" if type_label else ""]))
-    source = ", ".join(filter(None, [DATASET["title"], version]))
+    source = ", ".join(filter(None, [DATASET["title"], version, DATASET["identifier"]]))
     body = " ".join(f"{part}." for part in (title, source and f"In: {source}") if part)
     return f"{head}: {body}" if head else body
 
@@ -71,11 +71,13 @@ class HTMLRenderer:
             digest.update(path.read_bytes())
         return digest.hexdigest()[:10]
 
-    def render_index(self, cards, charts) -> str:
+    def render_index(self, cards, charts, quality=()) -> str:
         return self.env.get_template("index.html").render(
             title="Index",
             cards=cards,
             charts=charts,
+            quality=quality,
+            formats=[name.replace("_", "/") for name in FORMATS],
             dump_path=DUMP_PATH,
             dataset_file=DATASET_FILE,
             description_file=DESCRIPTION_FILE,
