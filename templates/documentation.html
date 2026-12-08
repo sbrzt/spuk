@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% from "_hero.html" import render_hero %}
+{% set active_page = "documentation" %}
 
     {% block content %}
 
         {{ render_hero(title, "Read the documentation", "documentation", base_url) }}
 
-        <section class="section content">
+        <section class="prose">
             {{ content | safe }}
         </section>
-    
+
     {% endblock %}

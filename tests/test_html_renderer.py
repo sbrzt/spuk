@@ -20,3 +20,12 @@ def test_entity_citation(monkeypatch):
 
     monkeypatch.setattr(html_renderer, "DATASET", {"title": "", "creators": [], "version": "", "date": "2026", "identifier": ""})
     assert entity_citation("Vase", "ex:Thing") == "(2026): Vase [ex:Thing]."
+
+
+def test_contrast_and_text_on():
+    from src.html_renderer import contrast, text_on
+    assert round(contrast("#000000", "#ffffff"), 2) == 21
+    assert round(contrast("#0076e4", "#ffffff"), 2) == 4.46
+    assert text_on("#3bd3e7") == "#000000" and text_on("#2b6fd0") == "#ffffff"
+    # Black or white always reaches AA, whatever the background.
+    assert min(contrast(c, text_on(c)) for c in ("#777777", "#808080", "#ff0000", "#00ff00", "#0000ff")) >= 4.5

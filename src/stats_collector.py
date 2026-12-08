@@ -241,5 +241,5 @@ def build_index_charts(graph: Graph, stats: GraphStats, configs: List[Dict]) -> 
         if data:
             data = [(format_label(label, config), count) for label, count in data]
             title = config.get("title", stat).replace("{top}", data[0][0])
-            charts.append({"stat": stat, "title": title, "type": config.get("type", "bar"), "data": data})
+            charts.append({"stat": stat, "title": title, "data": data})
     return charts

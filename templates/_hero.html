@@ -1,13 +1,11 @@
 {% macro render_hero(title, subtitle, hero_key, base_url) %}
 {% set config = theme.hero[hero_key] %}
 {% if config.type == "image" %}
-<section class="hero is-large has-hero-image" style="background-image: url('{{ base_url }}{{ config.value }}');">
+<section class="hero has-image" style="background-image: url('{{ base_url }}{{ config.value }}');">
 {% else %}
-<section class="hero is-large is-{{ config.value }}">
+<section class="hero" style="--hero-bg: {{ theme.colors[config.value] }}; --hero-fg: {{ theme_text[config.value] }};">
 {% endif %}
-    <div class="hero-body">
-        <h1 class="title">{{ title }}</h1>
-        <p class="subtitle">{{ subtitle }}</p>
-    </div>
+    <h1>{{ title }}</h1>
+    <p>{{ subtitle }}</p>
 </section>
 {% endmacro %}

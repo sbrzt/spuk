@@ -43,10 +43,9 @@ All generation options live in `config.toml`:
 * `[index]`: overview page content. `cards` lists the number boxes (`config.toml` lists the available ones, from triples to the share of entities with a display name); each `[[index.charts]]` block adds a chart (`stat`, `title`, optional `type`, `label_strip`, `label_case`, and `predicate` for `count_by_object`). In `title`, `{top}` is replaced by the chart's highest-ranked item. Vocabularies are those whose terms occur as properties, as classes, or as values of `controlled_vocabulary_properties`.
 * `[data_viz]`: chart parameters (e.g. `n_objects`) and `max_entity_rows`, the number of statements an entity page lists per direction.
 * `[query]`: `max_file_mb`, the file size above which the query page offers the dataset as a download instead of loading it into the browser.
-* `[theme.colors]`: site palette (`primary`, `link`, `info`, `success`, `warning`, `danger`, `chart`), each a `#rrggbb` hex string.
+* `[theme.colors]`: site palette (`primary`, `link`, `info`, `success`, `warning`, `danger`, `chart`), each a `#rrggbb` hex string. `link` colours links and main buttons (the build warns below 4.5:1 contrast with white); the others are hero backgrounds, with black or white text chosen for contrast.
 * `[theme.hero.*]`: per-page hero: solid color from `theme.colors`, or an image path inside `static/`.
 * `[[predefined_queries]]`: SPARQL presets shown on the query page.
-* `[graph_vis_options.*]`: layout/physics options for the entity graph visualization.
 
 ## Usage
 
@@ -89,7 +88,7 @@ SPUK stays fully static at any size: every entity lives in a shard (see below) t
 
 ## Self-contained output
 
-A built site loads nothing from other servers: Bulma, Chart.js, vis-network, rdfstore-js and the Atkinson Hyperlegible font are vendored in `static/vendor/` with pinned versions, licences and checksums (see `static/vendor/README.md`), and icons are inline SVG. The site keeps working offline, from an archived copy, or if a CDN changes. Only the PURL service that redirects entity URIs (e.g. w3id.org) is external, by design.
+A built site loads nothing from other servers: rdfstore-js and the IBM Plex Sans and Mono fonts are vendored in `static/vendor/` with pinned versions, licences and checksums (see `static/vendor/README.md`), and icons are inline SVG. The site keeps working offline, from an archived copy, or if a CDN changes. Only the PURL service that redirects entity URIs (e.g. w3id.org) is external, by design.
 
 ## Shards (prototype)
 

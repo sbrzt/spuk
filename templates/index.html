@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% from "_hero.html" import render_hero %}
+{% set active_page = "index" %}
 {% macro link_or_text(value) %}{% if value.startswith(("http://", "https://")) %}<a href="{{ value }}">{{ value }}</a>{% else %}{{ value }}{% endif %}{% endmacro %}
 
   {% block content %}
 
   {{ render_hero("Overview", "Dataset information and statistics", "index", base_url) }}
 
-  <section class="section">
-    <div class="box content">
-      {% if dataset.title %}<h2 class="title is-4">{{ dataset.title }}</h2>{% endif %}
+  <section class="card">
+    <div class="prose">
+      {% if dataset.title %}<h2>{{ dataset.title }}</h2>{% endif %}
       {% if dataset.description %}<p>{{ dataset.description }}</p>{% endif %}
       {% if dataset.creators %}
       <p>
@@ -44,40 +45,37 @@
         {% for m in quality %}<li>{{ m.dimension | capitalize }}: {{ m.display }}.</li>{% endfor %}
       </ul>
       {% endif %}
-      <div class="buttons">
-        <a class="button is-link" href="{{ dump_path | urlencode }}" download>Download the dataset</a>
-        <a class="button" href="{{ dataset_file | urlencode }}" download>Dataset with its description (TriG)</a>
-        <a class="button" href="{{ description_file | urlencode }}" download>Description only (VoID, Turtle)</a>
-      </div>
     </div>
-
-    <div class="grid">
-      {% for card in cards %}
-      <div class="box cell">
-        <p class="title is-2 mb-1">{{ "{:,}".format(card.value) if card.value is number else card.value }}</p>
-        <p class="is-size-6 has-text-grey-dark">{{ card.label }}</p>
-      </div>
-      {% endfor %}
-    </div>
-
-    <div class="fixed-grid has-1-cols has-2-cols-desktop">
-      <div class="grid">
-        {% for chart in charts %}
-        <div class="card cell content">
-            <div class="card-content">
-                <canvas id="chart-{{ loop.index0 }}" role="img" width="400" height="200" style="background-color: rgb(255, 255, 255);"></canvas>
-            </div>
-            <footer class="card-footer">
-                <a id="download-chart-{{ loop.index0 }}" href="#" aria-label="Download {{ chart.title }} chart as PNG" class="card-footer-item" download="{{ chart.stat | replace('_', '-') }}.png">Download</a>
-            </footer>
-        </div>
-        {% endfor %}
-      </div>
+    <div class="buttons">
+      <a class="button primary" href="{{ dump_path | urlencode }}" download>Download the dataset</a>
+      <a class="button" href="{{ dataset_file | urlencode }}" download>Dataset with its description (TriG)</a>
+      <a class="button" href="{{ description_file | urlencode }}" download>Description only (VoID, Turtle)</a>
     </div>
   </section>
 
-  <script>
-    window.INDEX_CHARTS = {{ charts | tojson }};
-  </script>
+  <div class="grid">
+    {% for card in cards %}
+    <div class="card">
+      <span class="big-num">{{ "{:,}".format(card.value) if card.value is number else card.value }}</span>
+      <span class="stat-label">{{ card.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="grid two">
+    {% for chart in charts %}
+    <div class="card">
+      <div class="card-header">
+        <h2 id="chart-{{ loop.index }}">{% for line in chart.title.split("\n") %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</h2>
+        <span class="downloads">
+          <button type="button" class="download" data-chart-png="{{ chart.stat | replace('_', '-') }}.png" aria-label="Download this chart as PNG" aria-describedby="chart-{{ loop.index }}">PNG</button>
+        </span>
+      </div>
+      {{ chart.svg }}
+    </div>
+    {% endfor %}
+  </div>
+
+  <script src="{{ base_url }}js/charts.js?v={{ asset_version }}"></script>
 
   {% endblock %}

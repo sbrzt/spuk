@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html 
-lang="en">
+<html lang="en">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,27 +8,11 @@ lang="en">
         <link rel="icon" type="image/x-icon" href="{{ base_url }}img/logo.svg">
         <style>
             :root {
-                --site-text-color: #333;
-                {% for name in ["primary", "link", "info", "success", "warning", "danger"] %}
-                --bulma-{{ name }}-h: {{ theme_hsl[name].h }};
-                --bulma-{{ name }}-s: {{ theme_hsl[name].s }};
-                --bulma-{{ name }}-l: {{ theme_hsl[name].l }};
-                {% endfor %}
-            }
-
-            a:not(.button, .tag, .skip-link, .navbar-item, .navbar-link, .pagination-link, .pagination-previous, .pagination-next) {
-                color: {{ theme.colors.link }} !important;
-            }
-
-            .navbar a,
-            .pagination-link,
-            .pagination-previous,
-            .pagination-next {
-                color: var(--site-text-color) !important;
+                --accent-link: {{ theme.colors.link }};
+                --primary: {{ theme.colors.primary }};
+                --danger: {{ theme.colors.danger }};
             }
         </style>
-        <script src="{{ base_url }}vendor/chart.umd.min.js"></script>
-        <script src="{{ base_url }}vendor/chartjs-plugin-datalabels.min.js"></script>
     </head>
     <body>
         <a class="skip-link" href="#main">Skip to content</a>
@@ -40,15 +23,21 @@ lang="en">
         </main>
         {% include "footer.html" %}
         <script>
-            document.querySelectorAll(".navbar-burger").forEach(burger => {
-                burger.addEventListener("click", () => {
-                    const open = burger.classList.toggle("is-active");
-                    document.getElementById(burger.getAttribute("aria-controls")).classList.toggle("is-active", open);
-                    burger.setAttribute("aria-expanded", open);
-                });
+            // Small screens: the menu collapses behind its button (CSS hides it only once the button is shown).
+            const navToggle = document.querySelector(".nav-toggle");
+            navToggle.hidden = false;
+            navToggle.addEventListener("click", () => {
+                navToggle.setAttribute("aria-expanded", navToggle.getAttribute("aria-expanded") !== "true");
+            });
+            // Sub-item windows close on a click elsewhere, when focus leaves them, or on Escape.
+            const dropdowns = [...document.querySelectorAll(".dropdown")];
+            document.addEventListener("click", e => dropdowns.forEach(d => d.contains(e.target) || (d.open = false)));
+            // Only when focus moves to another element (Tab): a click on a link that takes no focus must still land.
+            dropdowns.forEach(d => d.addEventListener("focusout", e => e.relatedTarget && !d.contains(e.relatedTarget) && (d.open = false)));
+            document.addEventListener("keydown", e => {
+                if (e.key !== "Escape") return;
+                dropdowns.filter(d => d.open).forEach(d => { d.open = false; d.querySelector("summary").focus(); });
             });
         </script>
-        <script>window.THEME_CHART_COLOR = {{ theme.colors.chart | tojson }};</script>
-        <script src="{{ base_url }}js/charts.js?v={{ asset_version }}"></script>
     </body>
 </html>

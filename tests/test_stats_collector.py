@@ -66,11 +66,10 @@ def test_collect_graph_stats():
 
     charts = build_index_charts(graph, stats, [
         {"stat": "top_classes", "title": "Top class: {top}"},
-        {"stat": "count_by_object", "predicate": "http://w3id.org/sche/ma/status", "type": "line"},
+        {"stat": "count_by_object", "predicate": "http://w3id.org/sche/ma/status"},
         {"stat": "count_by_object", "predicate": "http://example.org/unused"},
     ])
-    assert charts[0] == {"stat": "top_classes", "title": "Top class: ex:Entity", "type": "bar", "data": [("ex:Entity", 5)]}
-    assert charts[1]["type"] == "line"
+    assert charts[0] == {"stat": "top_classes", "title": "Top class: ex:Entity", "data": [("ex:Entity", 5)]}
     assert dict(charts[1]["data"]) == {"active": 2, "inactive": 1, "published": 1, "archived": 1}
     assert len(charts) == 2
     with pytest.raises(ValueError):

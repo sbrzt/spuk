@@ -1,20 +1,14 @@
-<footer class="footer">
-  <div class="content has-text-centered">
-    <div class="block">
-      <h2 class="title is-5">
-        Contribute on GitHub
-      </h2>
-      <p><a href="https://github.com/sbrzt/spuk">SPUK on GitHub</a></p>
-    </div>
-    <p>
-      The source code is licensed under a 
-      <a href="https://opensource.org/license/mit">MIT license</a>.
-    </p>
-    {% if dataset.license %}
-    <p>
-      The website content is licensed
-      <a href="{{ dataset.license }}">{{ dataset.license_label }}</a>.
-    </p>
-    {% endif %}
-  </div>
+<footer class="site-footer">
+  <h2>Contribute on GitHub</h2>
+  <p><a href="https://github.com/sbrzt/spuk">SPUK on GitHub</a></p>
+  <p>
+    The source code is licensed under a
+    <a href="https://opensource.org/license/mit">MIT license</a>.
+  </p>
+  {% if dataset.license %}
+  <p>
+    The website content is licensed
+    <a href="{{ dataset.license }}">{{ dataset.license_label }}</a>.
+  </p>
+  {% endif %}
 </footer>

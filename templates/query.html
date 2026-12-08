@@ -1,83 +1,44 @@
 {% extends "base.html" %}
 {% from "_hero.html" import render_hero %}
+{% set active_page = "query" %}
 
 {% block content %}
 {{ render_hero("Query", "Interact with the RDF data", "query", base_url) }}
 
-<section class="section">
-  <div class="container">
-    <div class="box">
+<section class="card">
+  <fieldset disabled class="field">
+    <label for="data-source">Data source</label>
+    <input id="data-source" type="text" value="{{ data_source }}" data-is-endpoint="{{ (data_source_is_endpoint | default(false)) | tojson }}">
+  </fieldset>
 
-      <div class="field">
-      <fieldset disabled>
-        <div class="field is-horizontal">
-          <div class="field-label is-medium">
-            <label class="label" for="data-source">Data source</label>
-          </div>
-          <div class="field-body">
-            <div class="field">
-              <div class="control">
-                <input id="data-source" class="input" type="text" value="{{ data_source }}" data-is-endpoint="{{ (data_source_is_endpoint | default(false)) | tojson }}">
-              </div>
-            </div>
-          </div>
-        </div>
-      </fieldset>
-      </div>
-
-      {% if data_source_too_big %}
-      <div class="notification is-light">
-        This dataset is too large to be queried inside the browser.
-        <a href="{{ data_source }}" download>Download it</a> and query it with a local SPARQL engine.
-      </div>
-      {% else %}
-      <div class="field is-horizontal">
-        <div class="field-label is-medium">
-          <label class="label" for="query-selector">Choose a query...</label>
-        </div>
-        <div class="field-body">
-          <div class="field">
-            <div class="control">
-              <div class="select">
-                <select id="query-selector">
-                  <option value="">-- Select a predefined query --</option>
-                  {% for item in queries %}
-                    <option value="{{ item.query | e }}">{{ item.name }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="field is-horizontal">
-        <div class="field-label is-medium">
-          <label class="label" for="sparql-query">... Or write your own</label>
-        </div>
-        <div class="field-body">
-          <div class="field">
-            <div class="control">
-              <textarea id="sparql-query" class="textarea" rows="10" placeholder="Write your query here..."></textarea>
-            </div>
-          </div>
-        </div>
-      </div>
-
-    <div class="field">
-      <div class="control">
-        <button id="run-query" class="button is-warning">Run</button>
-      </div>
-    </div>
-      {% endif %}
+  {% if data_source_too_big %}
+  <p class="notice">
+    This dataset is too large to be queried inside the browser.
+    <a href="{{ data_source }}" download>Download it</a> and query it with a local SPARQL engine.
+  </p>
+  {% else %}
+  <div class="field">
+    <label for="query-selector">Choose a query…</label>
+    <select id="query-selector">
+      <option value="">-- Select a predefined query --</option>
+      {% for item in queries %}
+        <option value="{{ item.query | e }}">{{ item.name }}</option>
+      {% endfor %}
+    </select>
   </div>
 
-    <div class="box">
-      <h2 class="title is-5">Results</h2>
-      <div id="query-results" class="table-container" aria-live="polite"></div>
-    </div>
-
+  <div class="field">
+    <label for="sparql-query">… or write your own</label>
+    <textarea id="sparql-query" rows="10" placeholder="Write your query here..."></textarea>
   </div>
+
+  <button type="button" id="run-query" class="button primary">Run</button>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Results</h2>
+  <div id="query-results" class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Query results" aria-live="polite"></div>
 </section>
 
 
@@ -99,7 +60,7 @@
     function initStore(callback) {
       rdfstore.create(function(err, newStore) {
         if (err) {
-          resultsContainer.innerHTML = `<p class="has-text-danger">Error creating RDF store: ${err}</p>`;
+          resultsContainer.innerHTML = `<p class="error">Error creating RDF store: ${err}</p>`;
           return;
         }
         store = newStore;
@@ -116,7 +77,7 @@
         .then(rdfText => {
           store.load('text/turtle', rdfText, function(err) {
             if (err) {
-              resultsContainer.innerHTML = `<p class="has-text-danger">Error loading RDF file: ${err}</p>`;
+              resultsContainer.innerHTML = `<p class="error">Error loading RDF file: ${err}</p>`;
             } else {
               rdfDataLoaded = true;
               resultsContainer.innerHTML = '';
@@ -124,14 +85,14 @@
           });
         })
         .catch(err => {
-          resultsContainer.innerHTML = `<p class="has-text-danger">Error fetching RDF file: ${err}</p>`;
+          resultsContainer.innerHTML = `<p class="error">Error fetching RDF file: ${err}</p>`;
         });
     }
 
     function runQuery() {
       const sparqlQuery = queryTextarea.value.trim();
       if (!sparqlQuery) {
-        resultsContainer.innerHTML = `<p class="has-text-danger">Please enter a SPARQL query.</p>`;
+        resultsContainer.innerHTML = `<p class="error">Please enter a SPARQL query.</p>`;
         return;
       }
 
@@ -149,17 +110,17 @@
           displayResults(json);
         })
         .catch(err => {
-          resultsContainer.innerHTML = `<p class="has-text-danger">Error querying SPARQL endpoint: ${err}</p>`;
+          resultsContainer.innerHTML = `<p class="error">Error querying SPARQL endpoint: ${err}</p>`;
         });
       } else {
         if (!rdfDataLoaded) {
-          resultsContainer.innerHTML = `<p class="has-text-danger">RDF data not loaded yet.</p>`;
+          resultsContainer.innerHTML = `<p class="error">RDF data not loaded yet.</p>`;
           return;
         }
 
         store.execute(sparqlQuery, function(err, results) {
           if (err) {
-            resultsContainer.innerHTML = `<p class="has-text-danger">Error executing query: ${err}</p>`;
+            resultsContainer.innerHTML = `<p class="error">Error executing query: ${err}</p>`;
             return;
           }
           displayResults(results);
@@ -182,7 +143,7 @@
           return;
         }
 
-        let table = '<table class="table is-fullwidth is-striped"><thead><tr>';
+        let table = '<table class="card-table-content"><thead><tr>';
         vars.forEach(v => { table += `<th>${v}</th>`; });
         table += '</tr></thead><tbody>';
 
@@ -209,7 +170,7 @@
           return;
         }
         const keys = Object.keys(results[0]);
-        let table = '<table class="table is-fullwidth is-striped"><thead><tr>';
+        let table = '<table class="card-table-content"><thead><tr>';
         keys.forEach(k => { table += `<th>${k}</th>`; });
         table += '</tr></thead><tbody>';
 

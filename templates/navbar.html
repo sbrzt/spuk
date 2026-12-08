@@ -1,46 +1,30 @@
-<nav
-class="navbar is-transparent is-spaced"
-role="navigation"
-aria-label="main navigation">
-  <div class="navbar-brand"> 
-    <span class="navbar-item">
+{# Site navigation. `active_page` is set at the top of each page template. #}
+<header class="topbar">
+  <nav aria-label="Site">
+    <a class="logo" href="{{ base_url }}index.html">
       <img src="{{ base_url }}img/logo.svg" alt="" width="28" height="28">
-    </span>
-    <button type="button" class="navbar-burger" aria-label="menu" aria-expanded="false" aria-controls="navbarMenu">
-      <span aria-hidden="true"></span>
-      <span aria-hidden="true"></span>
-      <span aria-hidden="true"></span>
-      <span aria-hidden="true"></span>
+      {{ dataset.title or "SPUK" }}
+    </a>
+    <button type="button" class="button nav-toggle" aria-expanded="false" aria-controls="nav-menu" hidden>
+      <svg class="ionicon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Menu
     </button>
-  </div>
-
-  <div id="navbarMenu" class="navbar-menu">
-    <div class="navbar-start">
-      <a class="navbar-item" href="{{ base_url }}index.html">
-        Overview
-      </a>
-      <a class="navbar-item" href="{{ base_url }}entities.html">
-        Entities
-      </a>
-      <a class="navbar-item" href="{{ base_url }}query.html">
-        Query
-      </a>
-    </div>
-    <div class="navbar-end">
+    <ul id="nav-menu" class="nav-menu">
+      {% for page, label in [("index", "Overview"), ("entities", "Entities"), ("query", "Query")] %}
+      <li><a href="{{ base_url }}{{ page }}.html"{% if active_page == page %} aria-current="page"{% endif %}>{{ label }}</a></li>
+      {% endfor %}
       {% if docs_pages %}
-        <div class="navbar-item has-dropdown is-hoverable button is-light">
-          <a class="navbar-link" tabindex="0" role="button" aria-haspopup="true">
-            Documentation
-          </a>
-          <div class="navbar-dropdown">
+      <li>
+        <details class="dropdown">
+          <summary{% if active_page == "documentation" %} aria-current="true"{% endif %}>Documentation</summary>
+          <ul>
             {% for page in docs_pages %}
-              <a class="navbar-item" href="{{ base_url }}{{ page.href }}">
-                {{ page.title }}
-              </a>
+            <li><a href="{{ base_url }}{{ page.href }}"{% if active_page == "documentation" and page.title == title %} aria-current="page"{% endif %}>{{ page.title }}</a></li>
             {% endfor %}
-          </div>
-        </div>
+          </ul>
+        </details>
+      </li>
       {% endif %}
-    </div>
-  </div>
-</nav>
+    </ul>
+  </nav>
+</header>

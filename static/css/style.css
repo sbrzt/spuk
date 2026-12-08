@@ -1,136 +1,415 @@
-@import "../vendor/bulma.min.css";
-@import "../vendor/fonts/atkinson-hyperlegible.css";
+@import "../vendor/fonts/ibm-plex.css";
 
-h1:not([class]),
-h2:not([class]) {
-  font-size: 2rem;
-  font-weight: 700;
+/* --accent-link, --primary and --danger come from [theme.colors] in config.toml,
+   set in templates/base.html. The values here are fallbacks. */
+:root {
+  --bg: #fff;
+  --bg2: #fdfdfd;
+  --bg3: #e9ecef;
+  --border: #30363d;
+  --text: #000;
+  --muted: #252b33;
+  --accent-link: #0069cc;
+  --primary: #0069cc;
+  --danger: #c0392b;
+  --font-mono: 'IBM Plex Mono', monospace;
+  --font-sans: 'IBM Plex Sans', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+/* Keeps `hidden` working on elements that set their own display. */
+[hidden] { display: none !important; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+a { color: var(--accent-link); }
+button, input, select, textarea { font: inherit; color: inherit; }
+img, svg, canvas { max-width: 100%; }
+
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-link);
+  outline-offset: 2px;
+}
+
+/* Keyboard users: hidden until focused, then jumps past the navigation. */
+.skip-link { position: absolute; left: -999rem; }
+.skip-link:focus { left: .5rem; top: .5rem; z-index: 100; padding: .5rem 1rem; background: var(--bg); color: var(--text); }
+
+/* --- Navigation bar --- */
+
+.topbar { background: var(--bg2); border-bottom: 1px solid var(--border); }
+
+.topbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 12px 32px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+/* Shown by the script in base.html, on small screens only: without
+   JavaScript the menu simply stays open. */
+.topbar .nav-toggle { display: none; }
+
+.nav-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin-left: auto;
+  list-style: none;
+}
+
+.nav-menu a, .nav-menu summary {
+  display: block;
+  padding: 6px 2px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-menu a:hover, .nav-menu summary:hover { color: var(--accent-link); }
+/* The current page is marked by more than its colour (WCAG 1.4.1). */
+.nav-menu [aria-current] { border-bottom-color: var(--accent-link); color: var(--text); font-weight: 600; }
+
+/* An item with sub-items opens them in a small window below it. */
+.dropdown { position: relative; }
+.dropdown summary { list-style: none; }
+.dropdown summary::-webkit-details-marker { display: none; }
+.dropdown summary::after {
+  content: "";
+  display: inline-block;
+  width: .4em;
+  height: .4em;
+  margin-left: .5em;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: translateY(-.2em) rotate(45deg);
+}
+.dropdown[open] summary::after { transform: translateY(.05em) rotate(-135deg); }
+
+.dropdown ul {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  min-width: 12rem;
+  max-width: min(20rem, 90vw);
+  padding: 6px 0;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+}
+
+.dropdown li a { padding: 6px 14px; border-bottom: 0; border-left: 3px solid transparent; }
+.dropdown li a[aria-current] { border-left-color: var(--accent-link); }
+
+main {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 40px 32px;
+  /* Long IRIs wrap instead of making the page wider than the screen. */
+  overflow-wrap: anywhere;
+}
+
+.site-footer {
+  padding: 32px;
+  border-top: 1px solid var(--bg3);
+  color: var(--muted);
+  font-size: .9rem;
+  text-align: center;
+}
+
+.site-footer h2 { font-size: 1rem; font-weight: 600; }
+.site-footer p + p, .site-footer h2 + p { margin-top: 4px; }
+
+/* --- Hero: a colour of [theme.colors] (text colour chosen by the build), or an image --- */
+
+.hero {
+  margin-bottom: 32px;
+  padding: clamp(2.5rem, 10vw, 7rem) clamp(1rem, 5vw, 3rem);
+  border-radius: 8px;
+  background: var(--hero-bg, var(--bg3));
+  color: var(--hero-fg, var(--text));
+}
+
+.hero h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); line-height: 1.2; margin-bottom: 8px; }
+.hero p { font-size: 1.1rem; }
+
+.hero.has-image {
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+}
+
+.hero.has-image::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(0, 0, 0, .55); }
+.hero.has-image > * { position: relative; text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+
+/* --- Headings, text --- */
+
+h1 { font-size: 1.8rem; font-weight: 600; margin-bottom: 8px; }
+main h2 { font-size: 1.2rem; font-weight: 600; margin: 32px 0 12px; }
+main h3 { font-size: 1rem; font-weight: 600; margin: 28px 0 12px; }
+main .card > h2:first-child, main .card > h3:first-child { margin-top: 0; }
+
+.note { margin-top: 8px; font-size: .85rem; color: var(--muted); }
+.stack > * + * { margin-top: 1rem; }
+
+/* Markdown documentation and other running text. */
+.prose { max-width: 75ch; }
+.prose > * + * { margin-top: 1em; }
+.prose h1, .prose h2, .prose h3 { margin: 1.6em 0 .5em; }
+.prose ul, .prose ol { padding-left: 1.5em; }
+.prose li + li { margin-top: .25em; }
+.prose blockquote { padding-left: 1em; border-left: 3px solid var(--bg3); color: var(--muted); }
+.prose code { font-family: var(--font-mono); font-size: .9em; }
+.prose pre { overflow-x: auto; padding: 12px 16px; background: var(--bg3); border-radius: 6px; }
+.prose table { border-collapse: collapse; }
+.prose th, .prose td { padding: 6px 12px; border-bottom: 1px solid var(--bg3); text-align: left; }
+
+abbr[title] { text-decoration: underline dashed; cursor: help; }
+
+/* Inline Ionicons (MIT, see vendor/licenses/). */
+.ionicon { width: 1em; height: 1em; vertical-align: -.125em; }
+
+/* --- Grids and cards --- */
+
+/* As many columns as fit, one on a phone; no breakpoints needed. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
   margin-bottom: 1rem;
 }
 
-body {
-    font-family: 'Atkinson Hyperlegible';
-    color: var(--site-text-color, #333);
+.grid.wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+/* At most two columns: each at least half the row (minus the gap), or 24rem / 32rem. */
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(24rem, calc((100% - 1rem) / 2))), 1fr)); }
+.grid.halves { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(32rem, calc((100% - 1rem) / 2))), 1fr)); align-items: start; }
+
+.card {
+  min-width: 0;
+  margin-bottom: 1rem;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
 }
 
-/* Keyboard users: hidden until focused, then jumps past the navbar. */
-.skip-link {
-    position: absolute;
-    left: -999rem;
+.grid > .card { margin-bottom: 0; }
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.skip-link:focus {
-    left: 0.5rem;
-    top: 0.5rem;
-    z-index: 100;
-    padding: 0.5rem 1rem;
-    background: #fff;
-    color: #000;
+.card-header h2, .card-header h3 { margin: 0; font-size: 1rem; }
+
+.big-num {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 2.4rem;
+  font-weight: 600;
+  line-height: 1.1;
 }
 
-/* Long URIs (hero titles, table cells, card headers) wrap instead of
-   pushing the page wider than a small screen. */
-main {
-    overflow-wrap: anywhere;
+.stat-label { font-size: .85rem; color: var(--muted); }
+
+/* Overview charts (src/chart.py): fill the card, text keeps its size. */
+svg.chart { display: block; }
+
+/* --- Buttons, download badges, tags --- */
+
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1rem; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.5rem;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
 }
 
-.cell {
-    min-width: 0;
+.button:hover { border-color: var(--accent-link); color: var(--accent-link); }
+.button.primary { background: var(--accent-link); border-color: var(--accent-link); color: #fff; }
+.button.primary:hover { color: #fff; text-decoration: underline; }
+.button[disabled] { opacity: .5; cursor: not-allowed; }
+
+.downloads { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-header .downloads { margin-left: auto; flex-shrink: 0; }
+
+.download, .tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: .8rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
 }
 
-.grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bulma-grid-column-min)), 1fr));
+.download:hover, .tag:hover { border-color: var(--accent-link); color: var(--accent-link); }
+.tag { font-family: var(--font-sans); font-weight: 400; background: var(--bg3); border-color: var(--bg3); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* --- Forms --- */
+
+.field { margin-bottom: 1rem; }
+label { display: block; margin-bottom: 4px; font-weight: 600; }
+
+input, select, textarea {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
 }
 
-@media (max-width: 1023px) {
-    .navbar-item.has-dropdown.button {
-        display: block;
-        height: auto;
-        white-space: normal;
-        text-align: left;
-        border: 0;
-        background: none;
-        padding: 0;
-    }
+textarea { font-family: var(--font-mono); font-size: .9rem; }
+fieldset { border: 0; }
+input:disabled { background: var(--bg3); }
+
+.notice, .error { padding: 12px 16px; border-left: 4px solid var(--border); background: var(--bg3); }
+/* The danger colour marks the box, the text stays black: readable whatever the theme. */
+.error { border-left-color: var(--danger); }
+
+/* --- Tables --- */
+
+.table-responsive-wrapper { overflow-x: auto; }
+
+.card-table-content {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
 }
 
-.grid .cell:last-child{
-    margin-bottom: var(--bulma-block-spacing);
+.card-table-content th {
+  text-align: left;
+  padding: 8px 12px;
+  font-weight: 600;
+  font-size: .8rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  border-bottom: 1px solid var(--border);
 }
 
-.hero.has-hero-image {
-    position: relative;
-    background-size: cover;
-    background-position: center;
+.card-table-content td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--bg3);
+  vertical-align: top;
 }
 
-.hero.has-hero-image::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+.card-table-content tr:last-child td { border-bottom: none; }
+.card-table-content tbody tr:hover td { background: var(--bg3); }
+.card-table-content .num { text-align: right; font-family: var(--font-mono); }
+
+.share { display: flex; align-items: center; gap: 8px; }
+.share progress { width: 8rem; height: .6rem; accent-color: var(--primary); }
+
+/* --- Entities page --- */
+
+.entity-card { display: flex; flex-direction: column; }
+.entity-card h2 { margin: 0; font-size: 1rem; }
+.entity-card .uri { font-size: .8rem; color: var(--muted); }
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr));
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
 }
 
-.hero.has-hero-image .hero-body {
-    position: relative;
-    z-index: 1;
-}
+/* Value above its label, while screen readers read the label first. */
+.stats div { display: flex; flex-direction: column-reverse; }
+.stats dd { font-family: var(--font-mono); font-size: 1.1rem; font-weight: 600; }
+.stats dt { font-size: .8rem; color: var(--muted); }
 
-.hero.has-hero-image .title,
-.hero.has-hero-image .subtitle {
-    color: #fff;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
-}
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 24px; }
+.pagination ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
+.pagination [aria-current] { background: var(--accent-link); border-color: var(--accent-link); color: #fff; }
+.page-ellipsis { display: inline-block; padding: 6px 4px; }
 
-.graph-cell {
-    align-self: start;
-    position: sticky;
-    top: 1rem;
-    margin-bottom: 1rem;
-}
-
-.graph-cell.grid .cell:last-child,
-.grid .cell.graph-cell:last-child {
-    margin-bottom: 0;
-}
-
-.graph-cell .card-content {
-    padding: 0;
-    line-height: 0;
-}
-
-.graph-cell .graph {
-    width: 100%;
-    aspect-ratio: 1 / 1;
-}
-
-button {
-    font-family: inherit;
-}
-
-abbr[title] {
-    text-decoration: underline dashed;
-    cursor: help;
-}
-
+/* --- Entity pages --- */
 
 /* A shard page holds several entities: only the one named by the URL
    fragment is shown. With no fragment, the list of its entities is. */
-.entity {
-    display: none;
+article.entity { display: none; }
+article.entity:target { display: block; }
+main:has(article.entity:target) .shard-index { display: none; }
+
+/* Entity graph (src/chart.py). It shrinks with its card to 80% of its size, then the card scrolls. */
+.graph-cell { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+svg.graph { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.graph text { font: 400 12px var(--font-sans); fill: var(--text); }
+.graph .property { font-size: 11px; fill: var(--muted); }
+.graph .centre-label { font-weight: 600; }
+.graph .node { fill: var(--bg2); stroke: var(--border); }
+.graph .literal { fill: var(--bg3); stroke: var(--bg3); }
+.graph .centre { fill: var(--bg); stroke: var(--accent-link); stroke-width: 2; }
+.graph .edge { fill: none; stroke: #8b949e; stroke-width: 1.2; }
+.graph .arrow { fill: #8b949e; }
+.graph g:hover .node, .graph g:hover .literal { stroke: var(--accent-link); }
+
+/* --- Small screens: the menu collapses behind a button --- */
+
+@media (max-width: 900px) {
+  .topbar .nav-toggle:not([hidden]) { display: inline-flex; margin-left: auto; }
+  .nav-menu { flex-direction: column; align-items: stretch; width: 100%; margin-left: 0; }
+  .nav-toggle[aria-expanded="false"] + .nav-menu { display: none; }
+  .nav-menu a, .nav-menu summary { padding: 10px 4px; border-bottom: 0; border-left: 3px solid transparent; }
+  .nav-menu [aria-current] { border-left-color: var(--accent-link); }
+  /* Sub-items open in place instead of in a window. */
+  .dropdown ul { position: static; min-width: 0; max-width: none; padding: 0 0 0 16px; border: 0; box-shadow: none; background: none; }
 }
 
-.entity:target {
-    display: block;
+@media (max-width: 600px) {
+  .topbar nav { padding: 12px 16px; }
+  main { padding: 24px 16px; }
+  .big-num { font-size: 2rem; }
 }
 
-main:has(.entity:target) .shard-index {
-    display: none;
-}
-
-/* Inline Ionicons (MIT, see vendor/licenses/): sized like the former <ion-icon> element. */
-.ionicon {
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.125em;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }

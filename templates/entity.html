@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_hero.html" import render_hero %}
+{% set active_page = "entities" %}
 
 {% block content %}
 {# Ionicons (MIT, see vendor/licenses/), defined once per page and used with <use>. #}
@@ -9,13 +10,11 @@
      named by the URL fragment, or this list when there is none. #}
   <div class="shard-index">
     {{ render_hero(shard, "Entities in this document", "entity", base_url) }}
-    <section class="section">
-      <ul>
-        {% for e in entities %}
-        <li><a href="#{{ e.anchor }}">{{ e.entity.label or e.entity.uri }}</a></li>
-        {% endfor %}
-      </ul>
-    </section>
+    <ul class="prose">
+      {% for e in entities %}
+      <li><a href="#{{ e.anchor }}">{{ e.entity.label or e.entity.uri }}</a></li>
+      {% endfor %}
+    </ul>
   </div>
 
   {% for e in entities %}
@@ -24,208 +23,122 @@
 
   {{ render_hero(entity.uri, "Entity information and formats", "entity", base_url) }}
 
-  <section class="section">
-    <a class="button block" href="{{ base_url }}entities.html">
-      <span class="icon">
-        <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-back-outline"/></svg>
-      </span>
-      <span>Back to index</span>
+  <p class="buttons">
+    <a class="button" href="{{ base_url }}entities.html">
+      <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-back-outline"/></svg>
+      Back to index
     </a>
+  </p>
 
-    <div class="fixed-grid has-1-cols has-2-cols-desktop">
-      <div class="grid">
-        <div class="cell">
-          <h2 class="title is-2">Entity information</h2>
-          <div class="block">
-            <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-cube-outline"/></svg>
-            <strong>Is a:</strong>
-              {% for type, type_label in e.types %}
-              <a href="{{ base_url }}entities.html?type={{ type | urlencode }}" title="All entities of type {{ type }}">{{ type_label }}</a>
-              <a href="{{ type }}" target="_blank" rel="noopener" aria-label="Definition of {{ type_label }}"><svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
-              {% endfor %}
-          </div>
+  <div class="grid halves">
+    <div>
+      <h2>Entity information</h2>
+      <p>
+        <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-cube-outline"/></svg>
+        <strong>Is a:</strong>
+        {% for type, type_label in e.types %}
+        <a href="{{ base_url }}entities.html?type={{ type | urlencode }}" title="All entities of type {{ type }}">{{ type_label }}</a>
+        <a href="{{ type }}" target="_blank" rel="noopener" aria-label="Definition of {{ type_label }}"><svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
+        {% endfor %}
+      </p>
 
-          {% if e.property_object_pairs %}
-          <div class="card cell content">
-            <div class="card-content">
-          <h3 class="title is-3">Is subject of</h3>
-              <table class="table is-hoverable is-fullwidth">
-                <thead>
-                  <tr>
-                    <th>Subject</th>
-                    <th>Property</th>
-                    <th>Object</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for pair in e.property_object_pairs %}
-                  <tr>
-                    <td>
-                      <abbr title="{{ entity.uri }}">This</abbr>
-                    </td>
-                    <td>
-                      <a href="{{ pair.property_uri }}" target="_blank">
-                        {{ pair.property_label }}
-                        <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
-                      </a>
-                    </td>
-                    <td>
-                      {% if pair.is_literal %}
-                        {{ pair.value }}
-                      {% else %}
-                        {% if pair.is_internal %}
-                          <a href="{{ pair.internal_href }}">
-                            {{ pair.value_label }}
-                            <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg>
-                          </a>
-                        {% else %}
-                          <a href="{{ pair.value }}" target="_blank" rel="noopener">
-                            {{ pair.value_label }}
-                            <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
-                          </a>
-                        {% endif %}
-                      {% endif %}
-                    </td>
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-              {% if entity.subject_triple_count > max_rows %}
-              <p class="help">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.subject_triple_count) }} statements. The data formats below hold all of them.</p>
-              {% endif %}
-            </div>
-          </div>
-          {% endif %}
-
-          {% if e.subject_property_pairs %}
-          <div class="card cell content">
-            <div class="card-content">
-          <h3 class="title is-3">Is object of</h3>
-          <table class="table is-hoverable is-fullwidth">
+      {% if e.property_object_pairs %}
+      <section class="card">
+        <h2>Is subject of</h2>
+        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Is subject of">
+          <table class="card-table-content">
             <thead>
-              <tr>
-                <th>Subject</th>
-                <th>Property</th>
-                <th>Object</th>
-              </tr>
+              <tr><th scope="col">Subject</th><th scope="col">Property</th><th scope="col">Object</th></tr>
             </thead>
             <tbody>
-              {% for pair in e.subject_property_pairs %}
+              {% for pair in e.property_object_pairs %}
               <tr>
+                <td><abbr title="{{ entity.uri }}">This</abbr></td>
+                <td><a href="{{ pair.property_uri }}" target="_blank" rel="noopener">{{ pair.property_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a></td>
                 <td>
-                  {% if pair.is_internal %}
-                    <a href="{{ pair.internal_href }}">
-                      {{ pair.value_label }}
-                      <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg>
-                    </a>
-                  {% else %}
-                    <a href="{{ pair.value }}" target="_blank" rel="noopener">
-                      {{ pair.value_label }}
-                      <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
-                    </a>
-                  {% endif %}
-                </td>
-                <td>
-                  <a href="{{ pair.property_uri }}" target="_blank">
-                    {{ pair.property_label }}
-                    <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg>
-                  </a>
-                </td>
-                <td>
-                  <abbr title="{{ entity.uri }}">This</abbr>
+                {% if pair.is_literal %}
+                {{ pair.value }}
+                {% else %}
+                {% if pair.is_internal %}
+                <a href="{{ pair.internal_href }}">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg></a>
+                {% else %}
+                <a href="{{ pair.value }}" target="_blank" rel="noopener">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
+                {% endif %}
+                {% endif %}
                 </td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
-              {% if entity.object_triple_count > max_rows %}
-              <p class="help">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.object_triple_count) }} statements. The data formats below hold all of them.</p>
-              {% endif %}
-          </div>
-          </div>
-          {% endif %}
+        </div>
+        {% if entity.subject_triple_count > max_rows %}
+        <p class="note">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.subject_triple_count) }} statements. The data formats below hold all of them.</p>
+        {% endif %}
+      </section>
+      {% endif %}
 
-          <div class="card cell content">
-            <div class="card-content">
-          <h3 class="title is-3">Data formats</h3>
-          <p class="help block">Each file describes all {{ entities | length }} entities of this document.</p>
-          <div class="field is-grouped is-grouped-multiline block">
-            <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.ttl">
-                <span class="tag is-dark">
-                  Format
-                </span>
-                <span class="tag is-primary">
-                  Turtle
-                </span>
-              </a>
-            </div>
-            <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.nt">
-                <span class="tag is-dark">
-                  Format
-                </span>
-                <span class="tag is-primary">
-                  N-Triples
-                </span>
-              </a>
-            </div>
-            <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.jsonld">
-                <span class="tag is-dark">
-                  Format
-                </span>
-                <span class="tag is-primary">
-                  JSON-LD
-                </span>
-              </a>
-            </div>
-            <div class="control">
-              <a class="tags has-addons is-hoverable" href="{{ shard_file }}.xml">
-                <span class="tag is-dark">
-                  Format
-                </span>
-                <span class="tag is-primary">
-                  RDF/XML
-                </span>
-              </a>
-            </div>
-          </div>
+      {% if e.subject_property_pairs %}
+      <section class="card">
+        <h2>Is object of</h2>
+        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Is object of">
+          <table class="card-table-content">
+            <thead>
+              <tr><th scope="col">Subject</th><th scope="col">Property</th><th scope="col">Object</th></tr>
+            </thead>
+            <tbody>
+              {% for pair in e.subject_property_pairs %}
+              <tr>
+                <td>
+                {% if pair.is_internal %}
+                <a href="{{ pair.internal_href }}">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg></a>
+                {% else %}
+                <a href="{{ pair.value }}" target="_blank" rel="noopener">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
+                {% endif %}
+                </td>
+                <td><a href="{{ pair.property_uri }}" target="_blank" rel="noopener">{{ pair.property_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a></td>
+                <td><abbr title="{{ entity.uri }}">This</abbr></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-        </div>
+        {% if entity.object_triple_count > max_rows %}
+        <p class="note">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.object_triple_count) }} statements. The data formats below hold all of them.</p>
+        {% endif %}
+      </section>
+      {% endif %}
 
-          <div class="card cell content">
-            <div class="card-content">
-          <h3 class="title is-3">Cite this entity</h3>
-          <p>{{ e.citation }} <a href="{{ entity.uri }}">{{ entity.uri }}</a><span class="accessed"></span></p>
-          <button class="button is-small copy-citation is-hidden">Copy citation</button>
-        </div>
-        </div>
-        </div>
+      <section class="card">
+        <h2>Data formats</h2>
+        <p class="note">Each file describes all {{ entities | length }} entities of this document.</p>
+        <p class="downloads">
+          <a class="download" href="{{ shard_file }}.ttl">Turtle</a>
+          <a class="download" href="{{ shard_file }}.nt">N-Triples</a>
+          <a class="download" href="{{ shard_file }}.jsonld">JSON-LD</a>
+          <a class="download" href="{{ shard_file }}.xml">RDF/XML</a>
+        </p>
+      </section>
 
-        <div class="cell content graph-cell">
-          <div class="graph" role="img" aria-label="Network graph of this entity and its directly connected entities. The same relations are listed in the tables."></div>
-        </div>
-      </div>
+      <section class="card">
+        <h2>Cite this entity</h2>
+        <p>{{ e.citation }} <a href="{{ entity.uri }}">{{ entity.uri }}</a><span class="accessed"></span></p>
+        <button type="button" class="button copy-citation" hidden>Copy citation</button>
+      </section>
     </div>
-  </section>
 
-  <script type="application/json" class="graph-data">{{ e.graph_data | tojson }}</script>
+    <div class="card graph-cell" tabindex="0" role="region" aria-label="Graph">
+      {{ e.graph }}
+    </div>
+  </div>
+
   </article>
   {% endfor %}
 
-  <script src="{{ base_url }}vendor/vis-network.min.js"></script>
   <script>
-    // Draw the graph of the entity in view, once, when it is first shown.
-    const options = {{ graph_options | tojson }};
+    // The page title names the entity in view.
     function showEntity() {
       const entity = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-      if (!entity || !entity.classList.contains("entity")) return;
-      document.title = entity.dataset.uri;
-      if (entity.dataset.drawn) return;
-      entity.dataset.drawn = "1";
-      const data = JSON.parse(entity.querySelector(".graph-data").textContent);
-      new vis.Network(entity.querySelector(".graph"), data, options);
+      if (entity && entity.classList.contains("entity")) document.title = entity.dataset.uri;
     }
     addEventListener("hashchange", showEntity);
     showEntity();
@@ -234,7 +147,7 @@
     const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     document.querySelectorAll(".accessed").forEach(span => span.textContent = ` (accessed ${today})`);
     if (navigator.clipboard) document.querySelectorAll(".copy-citation").forEach(button => {
-      button.classList.remove("is-hidden");
+      button.hidden = false;
       button.addEventListener("click", async () => {
         await navigator.clipboard.writeText(button.previousElementSibling.innerText);
         button.textContent = "Copied";

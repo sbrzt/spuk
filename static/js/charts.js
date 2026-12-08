@@ -1,52 +1,28 @@
-document.addEventListener("DOMContentLoaded", function () {
-    (window.INDEX_CHARTS || []).forEach(({ title, type, data }, index) => {
-        const id = `chart-${index}`;
-        const ctx = document.getElementById(id);
-        if (!ctx) return;
-
-        const labels = data.map(item => item[0]);
-        const values = data.map(item => item[1]);
-
-        new Chart(ctx, {
-            type: type,
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: "Occurrences",
-                    data: values,
-                    backgroundColor: window.THEME_CHART_COLOR || "rgba(54, 162, 235, 0.7)"
-                }]
-            },
-            plugins: [ChartDataLabels],
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: { display: false },
-                    title: { display: true, text: title.split("\n") },
-                    datalabels: {
-                        color: 'black',
-                        anchor: 'end',
-                        align: 'start',
-                    }
-                },
-                scales: {
-                    x: { ticks: { autoSkip: false }, grid: { display: false } },
-                    y: { display: false }
-                }
-            }
+// Save an overview chart as PNG (2x), drawn by the browser from its SVG: no server, no
+// library, works from file://. After valar. The SVG is sized in percentages, so its copy
+// gets the size it has on screen.
+document.addEventListener("click", event => {
+    const button = event.target.closest("[data-chart-png]");
+    if (!button) return;
+    const svg = button.closest(".card").querySelector("svg.chart");
+    const { width, height } = svg.getBoundingClientRect();
+    const copy = svg.cloneNode(true);
+    copy.setAttribute("width", width);
+    copy.setAttribute("height", height);
+    const scale = 2;
+    const image = new Image();
+    image.onload = () => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: width * scale, height: height * scale });
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.scale(scale, scale);
+        context.drawImage(image, 0, 0);
+        canvas.toBlob(blob => {
+            const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: button.dataset.chartPng });
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href));
         });
-
-        ctx.style.backgroundColor = 'rgba(255,255,255)';
-        ctx.setAttribute("aria-label", `${title.replace("\n", " ")}: ` + data.map(([label, value]) => `${label} ${value}`).join(", "));
-
-
-        const downloadLink = document.getElementById(`download-${id}`);
-        if (downloadLink) {
-            downloadLink.addEventListener("click", function () {
-                const url = ctx.toDataURL("image/png");
-                downloadLink.href = url;
-            });
-        }
-        
-    });
+    };
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copy));
 });

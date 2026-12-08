@@ -3,14 +3,15 @@
 import os
 import re
 import json
-import colorsys
 import hashlib
 import markdown
+from markupsafe import Markup
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pathlib import Path, PurePosixPath
 from rdflib import URIRef, Literal, RDF
 from rdflib.graph import Graph
 from typing import List, Dict, Any
+from src.chart import bar_chart_svg, entity_graph_svg
 from src.entity_model import Entity
 from src.stats_collector import make_shortener
 from urllib.parse import quote
@@ -19,7 +20,6 @@ from src.void import DATASET_FILE, DESCRIPTION_FILE, FORMATS
 from src.settings import (
     DATASET,
     DUMP_PATH,
-    GRAPH_VIS_OPTIONS,
     GRAPH_SOURCE,
     MAX_ENTITY_ROWS,
     PREDEFINED_QUERIES,
@@ -27,6 +27,21 @@ from src.settings import (
     STATIC_DIR,
     THEME
 )
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio of two "#rrggbb" colours, from 1 to 21."""
+    def luminance(color):
+        r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    light, dark = sorted((luminance(a), luminance(b)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def text_on(background: str) -> str:
+    """Black or white, whichever reads better on `background`: at least 4.58:1 either way."""
+    return "#000000" if contrast(background, "#000000") >= contrast(background, "#ffffff") else "#ffffff"
 
 
 def entity_citation(label: str | None, type_label: str | None) -> str:
@@ -50,19 +65,15 @@ class HTMLRenderer:
         )
         self.env.globals["theme"] = THEME
         self.env.globals["dataset"] = DATASET
-        self.env.globals["theme_hsl"] = {
-            name: self._hex_to_hsl(value) for name, value in THEME["colors"].items()
+        self.env.globals["theme_text"] = {
+            name: text_on(value) for name, value in THEME["colors"].items() if name != "chart"
         }
+        if contrast(THEME["colors"]["link"], "#ffffff") < 4.5:
+            print(f"Warning: [theme.colors] link {THEME['colors']['link']} has a contrast of "
+                  f"{contrast(THEME['colors']['link'], '#ffffff'):.2f}:1 with white, below the 4.5:1 that WCAG AA asks for text.")
         self.env.globals["asset_version"] = self._compute_asset_version()
         self.site_root = site_root.resolve()
         self.docs_pages = docs_pages or []
-
-    @staticmethod
-    def _hex_to_hsl(hex_color: str) -> Dict[str, str]:
-        hex_color = hex_color.lstrip("#")
-        r, g, b = (int(hex_color[i:i + 2], 16) / 255 for i in (0, 2, 4))
-        h, l, s = colorsys.rgb_to_hls(r, g, b)
-        return {"h": f"{h * 360:.0f}deg", "s": f"{s * 100:.0f}%", "l": f"{l * 100:.0f}%"}
 
     @staticmethod
     def _compute_asset_version() -> str:
@@ -75,7 +86,8 @@ class HTMLRenderer:
         return self.env.get_template("index.html").render(
             title="Index",
             cards=cards,
-            charts=charts,
+            charts=[{**chart, "svg": Markup(bar_chart_svg(chart["data"], chart["title"], THEME["colors"]["chart"]))}
+                    for chart in charts],
             quality=quality,
             formats=[name.replace("_", "/") for name in FORMATS],
             dump_path=DUMP_PATH,
@@ -113,7 +125,6 @@ class HTMLRenderer:
             entities=[self._entity_context(entity, base_url, shorten) for entity in entities],
             base_url=base_url,
             docs_pages=self.docs_pages,
-            graph_options=GRAPH_VIS_OPTIONS,
             max_rows=MAX_ENTITY_ROWS
         )
         # ponytail: drops line indentation only (a third of the page), no real
@@ -138,7 +149,13 @@ class HTMLRenderer:
             "subject_property_pairs": self._format_entity_triples(
                 [(s, p) for s, p, _ in incoming], related_uris, "in", base_url, shorten
             ),
-            "graph_data": self._get_entity_graph_data(outgoing + incoming, shorten),
+            "graph": Markup(entity_graph_svg(
+                entity.label or shorten(entity.uri),
+                [(shorten(p), shorten(o) if isinstance(o, URIRef) else str(o), isinstance(o, Literal)) for _, p, o in outgoing],
+                [(shorten(s) if isinstance(s, URIRef) else str(s), shorten(p)) for s, p, _ in incoming],
+                entity.subject_triple_count,
+                entity.object_triple_count,
+            )),
         }
 
     def render_entities(self) -> str:
@@ -159,39 +176,6 @@ class HTMLRenderer:
         )
 
     
-    def _get_entity_graph_data(self, graph, shorten) -> Dict[str, Any]:
-        nodes = {}
-        edges = []
-        for s, p, o in graph:
-            for node in [s, o]:
-                node_id = str(node)
-                if isinstance(node, URIRef) and node_id not in nodes:
-                    nodes[node_id] = {
-                        "id": node_id,
-                        "label": shorten(node_id),
-                        "title": node_id,
-                        "shape": "ellipse"
-                    }
-                elif isinstance(node, Literal) and node_id not in nodes:
-                    nodes[node_id] = {
-                        "id": node_id,
-                        "label": node_id,
-                        "title": node_id,
-                        "shape": "box",
-                        "color": "#DDEEFF"
-                    }
-            edges.append({
-                "from": str(s),
-                "to": str(o),
-                "label": shorten(p),
-                "arrows": "to"
-            })
-        return {
-            "nodes": list(nodes.values()),
-            "edges": edges
-        }
-
-
     def _format_entity_triples(self, pairs, related_uris, direction, base_url, shorten):
         formatted = []
         for a, b in pairs:

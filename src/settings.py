@@ -84,9 +84,6 @@ MAX_ENTITY_ROWS = _cfg["data_viz"].get("max_entity_rows", 500)
 # --- Query page configuration ---
 QUERY_MAX_FILE_MB = _cfg.get("query", {}).get("max_file_mb", 20)
 
-# --- Entity graph configuration ---
-GRAPH_VIS_OPTIONS = _cfg["graph_vis_options"]
-
 # --- Theme configuration ---
 THEME = {
     "colors": _cfg["theme"]["colors"],
