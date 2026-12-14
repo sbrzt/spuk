@@ -1,6 +1,8 @@
 # src/builder.py
 
 import multiprocessing
+import os
+import time
 from src.settings import (
     BUILT_DUMP,
     CONFIG_PATH,
@@ -34,6 +36,7 @@ from src.filesystem import (
 )
 from src.void import DATASET_FILE, DESCRIPTION_FILE, quality_measurements, void_description
 from src.manifest import hash_templates, hash_shard, load_manifest, save_manifest
+from src.report import build_report, write_report
 from tqdm import tqdm
 
 
@@ -68,12 +71,23 @@ class SiteBuilder:
         self.shards = []
         self.template_hash = ""
         self.old_manifest = {}
+        self.timings = {}       # seconds per build phase, for the run report
+        self.shard_status = {}  # shards rendered, unchanged and removed by the last build
+        self._lap_start = time.perf_counter()
+
+    def _lap(self, phase):
+        now = time.perf_counter()
+        self.timings[phase] = round(now - self._lap_start, 2)
+        self._lap_start = now
 
     def load_data(self):
+        self._lap_start = time.perf_counter()
         print("Loading graph...")
         self.graph = load_graph(GRAPH_SOURCE, GRAPH_INDEX)
+        self._lap("load")
         print("Indexing entities...")
         self.entities = get_entity_uris(self.graph)
+        self._lap("index")
         uri_space = DATASET["uri_space"] or common_uri_space(self.entities)
         print("Computing stats...")
         self.stats = collect_graph_stats(self.graph, uri_space)
@@ -86,8 +100,10 @@ class SiteBuilder:
             dangling = self.stats.dangling_iris
             if dangling:
                 print(f"Warning: {len(dangling)} IRI(s) in the URI space are objects of statements but never described, e.g. {', '.join(dangling[:3])}.")
+        self._lap("stats")
         set_plan(plan_shards((uri_path(uri) for uri in self.entities), ENTITIES_PER_FILE, MAX_EXTRA_RULES))
         self.shards = self._group_into_shards()
+        self._lap("plan")
         docs_pages = [
             {"title": doc_title(md_file), "href": f"{md_file.stem}.html"}
             for md_file in list_doc_files(DOCUMENTATION_DIR)
@@ -111,6 +127,8 @@ class SiteBuilder:
                 raise ValueError(f"Output path collision: {seen[place]} and {uri} both map to {place}")
             if place[0] in RESERVED_PAGES:
                 raise ValueError(f"Shard '{place[0]}' of {uri} clashes with a core page.")
+            if os.sep != "/" and os.sep in place[0]:  # Windows: "\\" would leave the output directory
+                raise ValueError(f"Shard '{place[0]}' of {uri} contains '{os.sep}', a path separator on this system.")
             seen[place] = uri
             shards[place[0]].append(uri)
         return sorted(shards.items())
@@ -137,6 +155,7 @@ class SiteBuilder:
             for path in get_shard_output_files(shard, OUTPUT_DIR).values():
                 path.unlink(missing_ok=True)
         save_manifest(OUTPUT_DIR, new_manifest)
+        self.shard_status = {"rendered": len(new_manifest) - skipped, "unchanged": skipped, "removed": len(orphaned)}
         print(f"Shards: {len(new_manifest) - skipped} rendered, {skipped} unchanged, {len(orphaned)} removed.")
 
     def _entity_rows_limited(self, limit):
@@ -155,6 +174,7 @@ class SiteBuilder:
         copy_static(STATIC_DIR, OUTPUT_DIR)
 
     def build_content(self, limit=None):
+        self._lap_start = time.perf_counter()
         print("Rendering content...")
         if not OUTPUT_DIR.exists():
             clean_output_dir(OUTPUT_DIR)
@@ -164,10 +184,12 @@ class SiteBuilder:
         if DUMP_PATH == BUILT_DUMP:
             write_dump(self.graph, OUTPUT_DIR)  # the data alone, before the description gives its size
         write_documentation_html(DOCUMENTATION_DIR, OUTPUT_DIR, self.renderer)
+        self._lap("pages_and_dump")
         self.stats.class_properties = Counter()
         rows = self._entity_rows_limited(limit) if limit else self._entity_rows()
         shorten = make_shortener(self.graph)
         self.stats.labels = write_entities_index(rows, shorten, OUTPUT_DIR, self.renderer)
+        self._lap("shards")
         # After the shards, which count the properties each class uses and the entities with a name.
         write_class_properties(self.stats.class_properties, self.stats.class_entity_counts, shorten, OUTPUT_DIR)
         self.index_cards = build_index_cards(self.stats, INDEX_CARDS)
@@ -177,7 +199,11 @@ class SiteBuilder:
         write_dataset(self.graph, description, OUTPUT_DIR / DATASET_FILE)
         if not limit:
             copy_static(STATIC_DIR, OUTPUT_DIR)
+        self._lap("overview_and_dataset")
 
     def run_full_build(self):
+        started = time.perf_counter()
         self.load_data()
         self.build_content()
+        report = build_report(self, time.perf_counter() - started, GRAPH_INDEX)
+        print(f"Report: {write_report(report)}")

@@ -17,6 +17,8 @@ MIXED = (
     + ["https://example.org/a", "https://example.org/a/b", "https://example.org/a/b/c"]
     + [f"https://example.org/flat/x{n:05d}" for n in range(700)]
     + ["https://example.org/doc#one", "https://example.org/doc#two"]
+    + [f"https://example.org/doi/10.1000%2F{n}" for n in range(182, 185)]
+    + [f"https://example.org/odd/a%5C{n}" for n in range(3)]
 )
 
 
@@ -35,6 +37,15 @@ def test_default_is_one_shard_per_entity():
     uri = URIRef("https://w3id.org/changes/4/aldrovandi/pip/foo/1")
     assert shard_of(uri) == ("changes/4/aldrovandi/pip/foo/1", "")
     assert entity_href(uri) == "changes/4/aldrovandi/pip/foo/1.html#"
+
+
+def test_encoded_separators_keep_entities_apart():
+    """%2F (in DOIs) splits the path and %5C is kept: neither may drop the segment."""
+    assert uri_path(URIRef("https://example.org/doi/10.1000%2F182")) == "doi/10.1000/182"
+    assert uri_path(URIRef("https://example.org/odd/a%5C1")) == "odd/a\\1"
+    plan_for(MIXED)
+    odd = [URIRef(u) for u in MIXED if "%2F" in u or "%5C" in u]
+    assert len({shard_of(u) for u in odd}) == len(odd)
 
 
 def test_get_shard_output_files():

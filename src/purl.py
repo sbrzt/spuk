@@ -56,6 +56,8 @@ def htaccess() -> str:
         "# Written for an .htaccess at the root of the entity URIs' domain. If yours",
         "# sits in a subfolder (e.g. w3id.org/changes/), Apache strips that folder",
         "# from the paths these rules see: put it back in front of SPUK_PATH below.",
+        "# URIs with an encoded slash (%2F, as in DOIs) need AllowEncodedSlashes On",
+        "# in the server config (not allowed in .htaccess): Apache refuses them otherwise.",
         "RewriteEngine On",
         "",
         "# The entity path, and the format if the URL names one (.ttl, ...).",

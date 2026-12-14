@@ -97,8 +97,13 @@ _compiled = re.compile(_plan.pattern)
 
 
 def uri_path(uri: URIRef) -> str:
-    parts = [unquote(p) for p in urlparse(str(uri)).path.split("/")]
-    return "/".join(p for p in parts if p not in ("", ".", "..") and "/" not in p and "\\" not in p)
+    """
+    The decoded URI path, as a PURL server with AllowEncodedSlashes On sees
+    it: an encoded slash (%2F, as in DOIs) separates segments like "/" does,
+    a backslash (%5C) is an ordinary character.
+    """
+    parts = unquote(urlparse(str(uri)).path).split("/")
+    return "/".join(p for p in parts if p not in ("", ".", ".."))
 
 
 def _matches(fragment: str, prefix: str) -> bool:
