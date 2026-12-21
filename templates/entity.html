@@ -16,7 +16,7 @@
 
   {% for e in entities %}
   {% set entity = e.entity %}
-  <article class="entity" id="{{ entity.fragment }}" data-uri="{{ entity.uri }}">
+  <article class="entity{% if not entity.fragment %} default{% endif %}"{% if entity.fragment %} id="{{ entity.fragment }}"{% endif %} data-uri="{{ entity.uri }}">
 
   {{ render_hero(entity.uri, "Entity information and formats", "entity", base_url) }}
 

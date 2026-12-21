@@ -377,10 +377,13 @@ input:disabled { background: var(--bg3); }
 /* --- Entity pages --- */
 
 /* A shard page holds several entities: only the one named by the URL
-   fragment is shown. With no fragment, the list of its entities is. */
+   fragment is shown. The entity whose path is the shard's own has no
+   fragment (all of them with one entity per shard): it is shown when no
+   other is named. Otherwise, with no fragment, the list of entities is. */
 article.entity { display: none; }
-article.entity:target { display: block; }
-main:has(article.entity:target) .shard-index { display: none; }
+article.entity:target,
+main:not(:has(article.entity:target)) article.entity.default { display: block; }
+main:has(article.entity:target, article.entity.default) .shard-index { display: none; }
 
 /* Entity graph (src/chart.py), below the tables. It shrinks with its card to 80% of its size, then the card scrolls. */
 .graph-cell { overflow: auto; }
