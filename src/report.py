@@ -55,7 +55,7 @@ def build_report(builder, build_s: float, index_path: Path, output_dir: Path = O
         for ext, path in get_shard_output_files(shard, output_dir).items():
             sizes[ext].append(path.stat().st_size)
     site = [path.stat().st_size for path in output_dir.rglob("*") if path.is_file()]
-    directives = htaccess().splitlines()
+    directives = htaccess(stats.uri_space).splitlines()
     rules = sum(line.startswith("RewriteRule") for line in directives)
     return {
         "graph": Path(source).name if GRAPH_SOURCE["type"] == "file" else source,

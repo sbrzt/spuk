@@ -15,7 +15,7 @@ CONTROLLED_PROPERTIES = {URIRef(p) for p in CONTROLLED_VOCABULARY_PROPERTIES}
 @dataclass
 class GraphStats:
     total_triples: int
-    unique_entities: Set[URIRef]
+    unique_entities: Set[URIRef]   # IRI subjects in uri_space (VoID entities); all IRI subjects if unknown
     unique_properties: Set[URIRef]
     unique_classes: Set[URIRef]
     unique_vocabularies: Set[str]  # namespaces of properties, classes and values of CONTROLLED_PROPERTIES
@@ -158,7 +158,7 @@ def collect_graph_stats(graph: Graph, uri_space: str = "") -> GraphStats:
         linked_datasets[URIRef(namespace)] += n
     return GraphStats(
         total_triples=len(graph),
-        unique_entities=entities,
+        unique_entities={e for e in entities if e.startswith(uri_space)},
         unique_properties=properties,
         unique_classes=classes,
         unique_vocabularies=set(model_counter.keys()),
@@ -190,6 +190,8 @@ def collect_graph_stats(graph: Graph, uri_space: str = "") -> GraphStats:
 CARDS = {
     "triples": ("Triples", lambda stats: stats.total_triples),
     "entities": ("Entities", lambda stats: len(stats.unique_entities)),
+    "subjects": ("Distinct subjects", lambda stats: stats.distinct_subjects),
+    "objects": ("Distinct objects", lambda stats: stats.distinct_objects),
     "properties": ("Properties", lambda stats: len(stats.unique_properties)),
     "classes": ("Classes", lambda stats: len(stats.unique_classes)),
     "vocabularies": ("Vocabularies", lambda stats: len(stats.unique_vocabularies)),

@@ -34,7 +34,7 @@ from src.filesystem import (
     copy_static, clean_output_dir, write_documentation_html,
     list_doc_files, doc_title, shard_output_files_exist, write_dataset, write_dump, RESERVED_PAGES
 )
-from src.void import DATASET_FILE, DESCRIPTION_FILE, quality_measurements, void_description
+from src.void import DATASET_FILE, DESCRIPTION_FILE, void_description
 from src.manifest import hash_templates, hash_shard, load_manifest, save_manifest
 from src.report import build_report, write_report
 from tqdm import tqdm
@@ -83,11 +83,14 @@ class SiteBuilder:
     def load_data(self):
         self._lap_start = time.perf_counter()
         print("Loading graph...")
-        self.graph = load_graph(GRAPH_SOURCE, GRAPH_INDEX)
+        self.graph = load_graph(GRAPH_SOURCE, GRAPH_INDEX, base=DATASET["uri_space"])
         self._lap("load")
         print("Indexing entities...")
         self.entities = get_entity_uris(self.graph)
         self._lap("index")
+        local = sum(str(uri).startswith("file:") for uri in self.entities)
+        if local:
+            print(f"Warning: {local} entity IRI(s) start with file:, as relative IRIs in the source resolve against its path. Set [dataset] uri_space to resolve them against it instead.")
         uri_space = DATASET["uri_space"] or common_uri_space(self.entities)
         print("Computing stats...")
         self.stats = collect_graph_stats(self.graph, uri_space)
@@ -179,7 +182,7 @@ class SiteBuilder:
         if not OUTPUT_DIR.exists():
             clean_output_dir(OUTPUT_DIR)
         write_query_html(OUTPUT_DIR, self.renderer)
-        (OUTPUT_DIR / "w3id.htaccess").write_text(htaccess(), encoding="utf-8")
+        (OUTPUT_DIR / "w3id.htaccess").write_text(htaccess(self.stats.uri_space), encoding="utf-8")
         (OUTPUT_DIR / PLAN_FILE).write_text(get_plan().to_json(), encoding="utf-8")
         if DUMP_PATH == BUILT_DUMP:
             write_dump(self.graph, OUTPUT_DIR)  # the data alone, before the description gives its size
@@ -193,7 +196,7 @@ class SiteBuilder:
         # After the shards, which count the properties each class uses and the entities with a name.
         write_class_properties(self.stats.class_properties, self.stats.class_entity_counts, shorten, OUTPUT_DIR)
         self.index_cards = build_index_cards(self.stats, INDEX_CARDS)
-        write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts, quality_measurements(self.stats))
+        write_index_html(OUTPUT_DIR, self.renderer, self.index_cards, self.index_charts)
         description = void_description(self.stats, len(self.shards))
         description.serialize(OUTPUT_DIR / DESCRIPTION_FILE, format="turtle", encoding="utf-8")
         write_dataset(self.graph, description, OUTPUT_DIR / DATASET_FILE)

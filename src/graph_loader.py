@@ -11,7 +11,7 @@ from typing import Optional
 from src.disk_store import DiskStore
 
 
-def load_graph(source: dict, index_path: Optional[Path] = None) -> Graph:
+def load_graph(source: dict, index_path: Optional[Path] = None, base: str = "") -> Graph:
     """
     Load an RDF graph from a file or a SPARQL endpoint.
 
@@ -29,6 +29,9 @@ def load_graph(source: dict, index_path: Optional[Path] = None) -> Graph:
         index_path (Path, optional): If given, triples are indexed in a SQLite
             file at this path instead of being held in memory, so graphs larger
             than RAM can be built. Any existing file there is replaced.
+        base (str, optional): IRI that relative IRIs in a source file are
+            resolved against, when the file names none (e.g. RDF/XML with
+            rdf:about="#item_1" and no xml:base). Empty = the file's own path.
 
     Returns:
         Graph: An RDFLib `Graph` populated with triples from the specified source.
@@ -55,7 +58,7 @@ def load_graph(source: dict, index_path: Optional[Path] = None) -> Graph:
     """
     g = Graph(store=DiskStore(index_path)) if index_path else Graph()
     if source["type"] == "file":
-        g.parse(str(source["file_path"]), format=source["file_format"])
+        g.parse(str(source["file_path"]), format=source["file_format"], publicID=base or None)
     elif source["type"] == "sparql":
         endpoint = source["sparql_endpoint"]
         sparql = SPARQLWrapper(endpoint)

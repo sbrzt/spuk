@@ -97,7 +97,7 @@ On this branch entities are not published one by one. Entities whose URIs fall i
 * `[shards] entities_per_file` in `config.toml` is the most entities one shard may hold (`1` publishes one file set per entity). The limit is always respected, with one exception: it counts URI paths, so the hash URIs of one document (`doc#a`, `doc#b`) count as one and stay together, however many they are. SPUK groups the entities itself; there is nothing else to configure.
 * The HTML page of a shard contains all its entities and shows only the one named in the URL fragment (CSS `:target`, no JavaScript needed). Without a fragment it lists them.
 * An RDF file of a shard describes all its entities: asking for one entity returns its statements plus those of its shard neighbours. It also states its license and, with `void:inDataset`, the dataset that `void.ttl` describes.
-* A PURL service such as w3id.org can only rewrite URLs with regular expressions, so a shard must be computable from the URI by a regex. The build tries a fixed family of groupings (drop the last path segments, keep the first characters of a segment, drop trailing digits) and picks the one that fits the URIs best. It writes the redirect rules to `<output_dir>/w3id.htaccess`: a fixed block of about 25 lines, whatever the size of the graph.
+* A PURL service such as w3id.org can only rewrite URLs with regular expressions, so a shard must be computable from the URI by a regex. The build tries a fixed family of groupings (drop the last path segments, keep the first characters of a segment, drop trailing digits) and picks the one that fits the URIs best. It writes the redirect rules to `<output_dir>/w3id.htaccess`: a fixed block of about 50 lines, whatever the size of the graph.
 * Groups that the chosen grouping leaves larger than `entities_per_file` are split into alphabetical ranges, at the cost of three extra lines of rules each, up to `max_extra_rules`. A grouping that would need more rules than that is discarded: when the URIs fit no grouping well, SPUK publishes more, smaller shards (at worst one file set per entity), never shards above the limit.
 * The build prints the chosen plan and the shard sizes, and saves the plan in `<output_dir>/shards.json`. Extra rules depend on the data: after a rebuild that changes them, the `.htaccess` at the PURL service must be updated. The fixed block only changes when the chosen grouping does.
 * URIs with characters such as spaces, apostrophes or accents, hash URIs (`doc#a`, which share their document's place) and URIs nested in each other (`a/b`, `a/b/c`) are supported.
@@ -111,9 +111,10 @@ uv run resolver.py   # port 8001 plays w3id.org, port 8000 the static host
 
 ```bash
 E=changes/4/aldrovandi/acr/accademia_carrara/1
-curl -sI http://localhost:8001/$E                             # 303 to acr.html#accademia_carrara/1
+curl -sI -A Mozilla/5.0 http://localhost:8001/$E              # 303 to acr.html#accademia_carrara/1
 curl -sIL -H "Accept: text/turtle" http://localhost:8001/$E   # 303 to acr.ttl, served as text/turtle
 curl -sL http://localhost:8001/$E.jsonld                      # explicit extension wins over Accept
+curl -sI http://localhost:8001/$E                             # 404: no format asked for (w3id.org goes on to its other rules)
 ```
 
 Or open `http://localhost:8001/changes/4/aldrovandi/acr/accademia_carrara/1` in a browser.

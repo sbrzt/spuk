@@ -1,84 +1,22 @@
-# Sample Markdown Test
+# Cultural Heritage Acquisition and Digitisation Knowledge Graph (CHAD-KG)
 
-This is a **sample document** that demonstrates basic Markdown syntax.
+CHAD-KG is a knowledge graph containing descriptive metadata and digitisation paradata for a series of cultural heritage objects. These objects were initially displayed in a temporary museum exhibition dedicated to Ulisse Aldrovandi, an influential Italian Renaissance naturalist and botanist.
 
-## Table of Contents
-1. [Introduction](#introduction)
-2. [Formatting Text](#formatting-text)
-3. [Lists](#lists)
-4. [Links and Images](#links-and-images)
-5. [Code Blocks](#code-blocks)
-6. [Tables](#tables)
-7. [Blockquotes](#blockquotes)
-8. [Horizontal Rule](#horizontal-rule)
+## CHAD-AP Ontology
+The structure of CHAD-KG is built upon the Cultural Heritage Acquisition and Digitisation Application Profile (CHAD-AP), an OWL ontology designed for describing cultural heritage objects, as well as the processes of acquisition and digitisation. The ontology enables structured and machine-actionable data, providing a framework for representing cultural heritage information.
 
----
+Documentation for CHAD-AP can be found here: [CHAD-AP Documentation](https://w3id.org/dharc/ontology/chad-ap).
 
-## Introduction
+## Construction of the Knowledge Graph
 
-Markdown is a lightweight markup language with plain-text formatting syntax. It’s designed so that it can be converted into many formats, but the primary format it’s used for is HTML.
+CHAD-KG was constructed via a Morph-KGC extension, which uses YARRRML mapping files, a configuration file, and a set of user-defined functions. This setup generates RDF triples that are aligned with the CHAD-AP ontology, starting from tabular data.
 
----
+The software documentation for Morph-KGC can be accessed here: [Morph-KGC Documentation](https://github.com/dharc-org/morph-kgc-changes-metadata).
 
-## Formatting Text
+## Additional information
 
-You can make text **bold**, *italic*, or even ***both***:
+DOI: [10.5281/zenodo.15102845](https://doi.org/10.5281/zenodo.15102845)
 
-- **Bold**: `**text**` or `__text__`
-- *Italic*: `*text*` or `_text_`
-- ***Bold and Italic***: `***text***`
+License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)
 
----
-
-## Lists
-
-### Unordered List
-- Item 1
-- Item 2
-  - Subitem 1
-  - Subitem 2
-- Item 3
-
-### Ordered List
-1. First item
-2. Second item
-3. Third item
-
----
-
-## Links and Images
-
-### Link
-[Google](https://www.google.com)
-
-### Image
-![Markdown Logo](https://markdown-here.com/img/icon256.png)
-
----
-
-## Code Blocks
-
-### Inline Code
-You can use `backticks` for inline code.
-
-### Code Block
-```python
-def greet(name):
-    print(f"Hello, {name}!")
-```
-
----
-
-### Table
-
-| Name   | Age | Occupation |
-|--------|-----|------------|
-| Alice  | 30  | Engineer   |
-| Bob    | 25  | Designer   |
-| Carol  | 28  | Writer     |
-
----
-
-### Blockquote
-
-> Markdown is a way to style text on the web.
+Endpoint: https://chad-kg.duckdns.org/chadkg/sparql

@@ -82,13 +82,12 @@ class HTMLRenderer:
             digest.update(path.read_bytes())
         return digest.hexdigest()[:10]
 
-    def render_index(self, cards, charts, quality=()) -> str:
+    def render_index(self, cards, charts) -> str:
         return self.env.get_template("index.html").render(
             title="Index",
             cards=cards,
             charts=[{**chart, "svg": Markup(bar_chart_svg(chart["data"], chart["title"], THEME["colors"]["chart"]))}
                     for chart in charts],
-            quality=quality,
             formats=[name.replace("_", "/") for name in FORMATS],
             dump_path=DUMP_PATH,
             dataset_file=DATASET_FILE,

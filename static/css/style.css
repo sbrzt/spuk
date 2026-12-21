@@ -174,9 +174,13 @@ main {
 /* --- Headings, text --- */
 
 h1 { font-size: 1.8rem; font-weight: 600; margin-bottom: 8px; }
-main h2 { font-size: 1.2rem; font-weight: 600; margin: 32px 0 12px; }
+main h2 { font-size: 1.2rem; font-weight: 600; margin: 12px 0 12px; }
 main h3 { font-size: 1rem; font-weight: 600; margin: 28px 0 12px; }
 main .card > h2:first-child, main .card > h3:first-child { margin-top: 0; }
+
+h2 .entity-title { margin: 5em 0 5em; }
+.citation { margin: 0 0 1em; }
+.entity-main-info { margin: 0 0 1em; }
 
 .note { margin-top: 8px; font-size: .85rem; color: var(--muted); }
 .stack > * + * { margin-top: 1rem; }
@@ -184,7 +188,7 @@ main .card > h2:first-child, main .card > h3:first-child { margin-top: 0; }
 /* Markdown documentation and other running text. */
 .prose { max-width: 75ch; }
 .prose > * + * { margin-top: 1em; }
-.prose h1, .prose h2, .prose h3 { margin: 1.6em 0 .5em; }
+.prose h1, .prose h2, .prose h3 { margin: 0 0 .5em; }
 .prose ul, .prose ol { padding-left: 1.5em; }
 .prose li + li { margin-top: .25em; }
 .prose blockquote { padding-left: 1em; border-left: 3px solid var(--bg3); color: var(--muted); }
@@ -209,9 +213,8 @@ abbr[title] { text-decoration: underline dashed; cursor: help; }
 }
 
 .grid.wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
-/* At most two columns: each at least half the row (minus the gap), or 24rem / 32rem. */
+/* At most two columns: each at least half the row (minus the gap), or 24rem. */
 .grid.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(24rem, calc((100% - 1rem) / 2))), 1fr)); }
-.grid.halves { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(32rem, calc((100% - 1rem) / 2))), 1fr)); align-items: start; }
 
 .card {
   min-width: 0;
@@ -379,8 +382,8 @@ article.entity { display: none; }
 article.entity:target { display: block; }
 main:has(article.entity:target) .shard-index { display: none; }
 
-/* Entity graph (src/chart.py). It shrinks with its card to 80% of its size, then the card scrolls. */
-.graph-cell { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+/* Entity graph (src/chart.py), below the tables. It shrinks with its card to 80% of its size, then the card scrolls. */
+.graph-cell { overflow: auto; }
 svg.graph { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .graph text { font: 400 12px var(--font-sans); fill: var(--text); }
 .graph .property { font-size: 11px; fill: var(--muted); }

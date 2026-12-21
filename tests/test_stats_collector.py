@@ -283,6 +283,21 @@ def test_class_property_counts():
     assert counts == {(ex("Thing"), ex("knows")): 1}
 
 
+def test_entities_are_described_iris_in_the_uri_space():
+    graph = Graph()
+    graph.parse(format="turtle", data="""
+        @prefix ex: <http://example.org/> .
+        ex:a ex:knows ex:b .
+        ex:b ex:knows <http://other.org/x> .
+        <http://other.org/x> ex:name "X" .
+        _:n ex:knows ex:a .
+    """)
+    stats = collect_graph_stats(graph, "http://example.org/")
+    assert stats.unique_entities == {URIRef("http://example.org/a"), URIRef("http://example.org/b")}
+    assert stats.distinct_subjects == 4
+    assert len(collect_graph_stats(graph).unique_entities) == 3
+
+
 def test_literal_and_link_stats():
     from rdflib.namespace import XSD
     from src.stats_collector import common_uri_space

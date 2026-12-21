@@ -72,3 +72,20 @@ def test_forked_workers_can_read(tmp_path):
         results = pool.map(_count_in_worker, range(4))
     assert results == [(len(TRIPLES), 6)] * 4
     assert len(_graph) == len(TRIPLES)
+
+
+def test_formats_with_named_graphs_load_into_one_graph(tmp_path):
+    """JSON-LD, TriG and N-Quads parsers need a context-aware store: every named graph ends up in the one graph."""
+    sources = {
+        "json-ld": '{"@context": {"ex": "http://example.org/"}, "@id": "ex:a", "ex:p": {"@id": "ex:b"},'
+                   ' "@graph": [{"@id": "ex:c", "ex:p": {"@id": "ex:d"}}]}',
+        "trig": "@prefix ex: <http://example.org/> . ex:a ex:p ex:b . ex:g { ex:c ex:p ex:d . }",
+        "nquads": "<http://example.org/a> <http://example.org/p> <http://example.org/b> .\n"
+                  "<http://example.org/c> <http://example.org/p> <http://example.org/d> <http://example.org/g> .\n",
+    }
+    for file_format, text in sources.items():
+        path = tmp_path / f"source.{file_format}"
+        path.write_text(text, encoding="utf-8")
+        graph = load_graph({"type": "file", "file_path": path, "file_format": file_format}, tmp_path / "graph.sqlite")
+        assert (EX.c, EX.p, EX.d) in graph, file_format
+        assert (EX.a, EX.p, EX.b) in graph or file_format == "json-ld", file_format

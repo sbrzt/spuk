@@ -23,7 +23,7 @@ from itertools import groupby
 from os.path import commonprefix
 from pathlib import Path
 from typing import Dict, Iterable, List, Tuple
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import quote, unquote, urlparse, urlsplit
 from rdflib import URIRef
 
 FORMATS = ("html", "ttl", "nt", "xml", "jsonld")
@@ -100,10 +100,14 @@ def uri_path(uri: URIRef) -> str:
     """
     The decoded URI path, as a PURL server with AllowEncodedSlashes On sees
     it: an encoded slash (%2F, as in DOIs) separates segments like "/" does,
-    a backslash (%5C) is an ordinary character.
+    a backslash (%5C) is an ordinary character. Parameters (;v=1) and the
+    query (?doi=...) stay in it, so that URIs that differ only there get
+    files of their own. PURL rules only see the path, not the query: such
+    URIs are published but not redirected.
     """
-    parts = unquote(urlparse(str(uri)).path).split("/")
-    return "/".join(p for p in parts if p not in ("", ".", ".."))
+    parts = urlsplit(str(uri))
+    path = parts.path + (f"?{parts.query}" if parts.query else "")
+    return "/".join(p for p in unquote(path).split("/") if p not in ("", ".", ".."))
 
 
 def _matches(fragment: str, prefix: str) -> bool:

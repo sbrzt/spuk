@@ -1,5 +1,5 @@
 [project]
-name = "static-site-generator"
+name = "spuk"
 version = "1.0.0"
 description = "SPUK is a Static Site Generator (SSG) designed for RDF Knowledge Graphs. It transforms RDF data into a browsable, static HTML website."
 readme = "README.md"

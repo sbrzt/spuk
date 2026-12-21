@@ -3,9 +3,9 @@
 
 [graph_source]
 type = "file"                                                     # sparql | file
-file_path = "static/data/merged_graph_output.ttl"
+file_path = "static/data/chad-kg.ttl"
 file_format = "turtle"
-sparql_endpoint = "https://w3id.org/dharc/sparql/chad-kg"
+sparql_endpoint = ""
 
 [output]
 output_dir = "build"
@@ -40,17 +40,19 @@ documentation_dir = "documentation"
 #   uri_space  the start shared by the IRIs of the dataset's own entities, e.g.
 #              "https://w3id.org/changes/4/aldrovandi/". Empty = the longest one
 #              all entity IRIs share (the build prints it). Objects outside it
-#              are links to other datasets, described in void.ttl as linksets
+#              are links to other datasets, described in void.ttl as linksets.
+#              Relative IRIs in a source file that names no base of its own
+#              (e.g. rdf:about="#item_1") are resolved against it
 [dataset]
-title = "SPUK demo dataset"
-description = ""
-creators = []
-version = ""
-date = ""
-modified = ""
+title = "CHAD-KG"
+description = "A knowledge graph for describing bibliographic metadata and digitization paradata of cultural heritage objects in exhibitions, museums, and collections."
+creators = ["Sebastian Barzaghi", "Arianna Moretti"]
+version = "6.0.0"
+date = "2026"
+modified = "2026-04-29"
 license = "https://creativecommons.org/licenses/by/4.0/"
 license_label = "CC BY 4.0"
-identifier = ""
+identifier = "10.5281/zenodo.19898968"
 contact_name = ""
 contact_email = ""
 contact_url = ""
@@ -58,11 +60,12 @@ spatial = []
 temporal_start = ""
 temporal_end = ""
 conforms_to = []
-publisher = ""
+publisher = "Zenodo"
 sources = []
 subjects = []
 keywords = []
-uri_space = ""
+citation = "Moretti, A., & Barzaghi, S. (2026). CHAD-KG: TTL Serialised RDF Dataset of Exhibited Objects and Digitisation Process [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.19898968"
+uri_space = "https://w3id.org/changes/"
 
 # Entities are not published one by one but in shards: files that each hold a
 # group of entities. SPUK chooses the groups from the entity URIs, so that a
@@ -75,13 +78,21 @@ uri_space = ""
 #   max_extra_rules    groups larger than that are split with extra rules, at
 #                      most this many; past that SPUK chooses smaller groups
 #                      (more files) or, at worst, one file set per entity
-#   site_url           where the built site is hosted (the redirects and the
-#                      IRIs in void.ttl point there)
+#   site_url           where the built site is hosted in production: the
+#                      redirects in w3id.htaccess, the IRIs in void.ttl and the
+#                      RDF files point there. The local resolver (resolver.py)
+#                      redirects to localhost whatever this says
+#   htaccess_folder    the folder of the PURL service whose .htaccess holds the
+#                      rules, e.g. "changes/" for w3id.org/changes/. Empty = the
+#                      root of the domain. The rules only handle paths in
+#                      [dataset] uri_space, so they can be pasted as a block
+#                      into an .htaccess that serves other paths too
 # The build prints the plan it chose and how large the shards are.
 [shards]
-entities_per_file = 100
+entities_per_file = 1
 max_extra_rules = 50
-site_url = "http://localhost:8000/"
+site_url = "https://dharc-org.github.io/spuk/"
+htaccess_folder = "changes/"
 
 # type_property: types entities in addition to rdf:type. Its values are shown as
 # types and can be browsed on the entities page. Set it to rdf:type itself
@@ -106,15 +117,18 @@ label_path = [
 ]
 
 # --- Overview page ---
-# cards: the number boxes, in order. Available: triples, entities,
-# properties, classes, vocabularies, literals (distinct), languages (of
+# cards: the number boxes, in order. Available: triples, entities (IRI
+# subjects in [dataset] uri_space, as VoID counts them), subjects (distinct
+# IRIs and blank nodes in subject position), objects (distinct IRIs, blank
+# nodes and literals in object position), properties, classes, vocabularies,
+# literals (distinct), languages (of
 # literals), linked_datasets (namespaces outside [dataset] uri_space that
 # statements point to), label_coverage (share of entities with a display name,
 # see [modelling] label_path).
 [index]
 cards = [
-    "triples", "entities", "properties", "classes", "vocabularies",
-    "literals", "languages", "linked_datasets", "label_coverage",
+    "triples", "entities", "subjects", "objects", "properties", "classes", "vocabularies",
+    "literals", "languages",
 ]
 
 # charts: one [[index.charts]] block per chart, in order. `stat` is one of
@@ -143,10 +157,6 @@ stat = "top_vocabularies"
 title = "The most used vocabulary is \n{top}"
 label_strip = ":"
 label_case = "upper"
-
-[[index.charts]]
-stat = "top_linked_datasets"
-title = "The most linked dataset is \n{top}"
 
 [[index.charts]]
 stat = "top_datatypes"

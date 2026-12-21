@@ -64,6 +64,7 @@ _shards = _cfg.get("shards", {})
 ENTITIES_PER_FILE = _shards.get("entities_per_file", 100)
 MAX_EXTRA_RULES = _shards.get("max_extra_rules", 50)
 SITE_URL = _shards.get("site_url", "http://localhost:8000/")
+HTACCESS_FOLDER = _shards.get("htaccess_folder", "")
 
 # --- Modelling configuration ---
 TYPE_PROPERTY = _cfg["modelling"]["type_property"]

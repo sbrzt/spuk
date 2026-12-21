@@ -29,6 +29,17 @@ def _decode(text: str):
 
 
 class DiskStore(SimpleMemory):
+    # The parsers of formats with named graphs (JSON-LD, TriG, N-Quads) need a
+    # context- and graph-aware store. This one keeps a single graph: the
+    # triples of every named graph go into it, which is what the site shows.
+    context_aware = True
+    graph_aware = True
+
+    def add_graph(self, graph) -> None:
+        pass
+
+    def remove_graph(self, graph) -> None:
+        pass  # never delete: all graphs share the one table (N-Quads drops its empty default graph)
 
     def __init__(self, path: Path):
         super().__init__()

@@ -39,17 +39,11 @@
       {% if dataset.conforms_to %}
       <p><strong>Conforms to:</strong> {% for standard in dataset.conforms_to %}{{ link_or_text(standard) }}{{ ", " if not loop.last }}{% endfor %}</p>
       {% endif %}
-      {% if quality %}
-      <p><strong>Data quality:</strong></p>
-      <ul>
-        {% for m in quality %}<li>{{ m.dimension | capitalize }}: {{ m.display }}.</li>{% endfor %}
-      </ul>
-      {% endif %}
     </div>
     <div class="buttons">
       <a class="button primary" href="{{ dump_path | urlencode }}" download>Download the dataset</a>
-      <a class="button" href="{{ dataset_file | urlencode }}" download>Dataset with its description (TriG)</a>
-      <a class="button" href="{{ description_file | urlencode }}" download>Description only (VoID, Turtle)</a>
+      <a class="button" href="{{ dataset_file | urlencode }}" download>Download the dataset with its description</a>
+      <a class="button" href="{{ description_file | urlencode }}" download>Download the description</a>
     </div>
   </section>
 

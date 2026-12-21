@@ -3,11 +3,8 @@
 {% set active_page = "entities" %}
 
 {% block content %}
-{# Ionicons (MIT, see vendor/licenses/), defined once per page and used with <use>. #}
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-arrow-back-outline" viewBox="0 0 512 512"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M244 400L100 256l144-144M120 256h292"/></symbol><symbol id="i-cube-outline" viewBox="0 0 512 512"><path d="M448 341.37V170.61A32 32 0 00432.11 143l-152-88.46a47.94 47.94 0 00-48.24 0L79.89 143A32 32 0 0064 170.61v170.76A32 32 0 0079.89 369l152 88.46a48 48 0 0048.24 0l152-88.46A32 32 0 00448 341.37z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M69 153.99l187 110 187-110M256 463.99v-200"/></symbol><symbol id="i-open-outline" viewBox="0 0 512 512"><path d="M384 224v184a40 40 0 01-40 40H104a40 40 0 01-40-40V168a40 40 0 0140-40h167.48M336 64h112v112M224 288L440 72" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></symbol><symbol id="i-arrow-forward-circle-outline" viewBox="0 0 512 512"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="32" d="M262.62 336L342 256l-79.38-80M330.97 256H170"/><path d="M256 448c106 0 192-86 192-192S362 64 256 64 64 150 64 256s86 192 192 192z" fill="none" stroke="currentColor" stroke-miterlimit="10" stroke-width="32"/></symbol></svg>
 
-  {# A shard page holds several entities. CSS (see style.css) shows the one
-     named by the URL fragment, or this list when there is none. #}
   <div class="shard-index">
     {{ render_hero(shard, "Entities in this document", "entity", base_url) }}
     <ul class="prose">
@@ -30,106 +27,108 @@
     </a>
   </p>
 
-  <div class="grid halves">
-    <div>
-      <h2>Entity information</h2>
-      <p>
-        <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-cube-outline"/></svg>
-        <strong>Is a:</strong>
-        {% for type, type_label in e.types %}
-        <a href="{{ base_url }}entities.html?type={{ type | urlencode }}" title="All entities of type {{ type }}">{{ type_label }}</a>
-        <a href="{{ type }}" target="_blank" rel="noopener" aria-label="Definition of {{ type_label }}"><svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
-        {% endfor %}
-      </p>
-
-      {% if e.property_object_pairs %}
-      <section class="card">
-        <h2>Is subject of</h2>
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Is subject of">
-          <table class="card-table-content">
-            <thead>
-              <tr><th scope="col">Subject</th><th scope="col">Property</th><th scope="col">Object</th></tr>
-            </thead>
-            <tbody>
-              {% for pair in e.property_object_pairs %}
-              <tr>
-                <td><abbr title="{{ entity.uri }}">This</abbr></td>
-                <td><a href="{{ pair.property_uri }}" target="_blank" rel="noopener">{{ pair.property_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a></td>
-                <td>
-                {% if pair.is_literal %}
-                {{ pair.value }}
-                {% else %}
-                {% if pair.is_internal %}
-                <a href="{{ pair.internal_href }}">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg></a>
-                {% else %}
-                <a href="{{ pair.value }}" target="_blank" rel="noopener">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
-                {% endif %}
-                {% endif %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% if entity.subject_triple_count > max_rows %}
-        <p class="note">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.subject_triple_count) }} statements. The data formats below hold all of them.</p>
-        {% endif %}
-      </section>
-      {% endif %}
-
-      {% if e.subject_property_pairs %}
-      <section class="card">
-        <h2>Is object of</h2>
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Is object of">
-          <table class="card-table-content">
-            <thead>
-              <tr><th scope="col">Subject</th><th scope="col">Property</th><th scope="col">Object</th></tr>
-            </thead>
-            <tbody>
-              {% for pair in e.subject_property_pairs %}
-              <tr>
-                <td>
-                {% if pair.is_internal %}
-                <a href="{{ pair.internal_href }}">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg></a>
-                {% else %}
-                <a href="{{ pair.value }}" target="_blank" rel="noopener">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
-                {% endif %}
-                </td>
-                <td><a href="{{ pair.property_uri }}" target="_blank" rel="noopener">{{ pair.property_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a></td>
-                <td><abbr title="{{ entity.uri }}">This</abbr></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% if entity.object_triple_count > max_rows %}
-        <p class="note">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.object_triple_count) }} statements. The data formats below hold all of them.</p>
-        {% endif %}
-      </section>
-      {% endif %}
-
-      <section class="card">
-        <h2>Data formats</h2>
-        <p class="note">Each file describes all {{ entities | length }} entities of this document.</p>
-        <p class="downloads">
-          <a class="download" href="{{ shard_file }}.ttl">Turtle</a>
-          <a class="download" href="{{ shard_file }}.nt">N-Triples</a>
-          <a class="download" href="{{ shard_file }}.jsonld">JSON-LD</a>
-          <a class="download" href="{{ shard_file }}.xml">RDF/XML</a>
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>Cite this entity</h2>
-        <p>{{ e.citation }} <a href="{{ entity.uri }}">{{ entity.uri }}</a><span class="accessed"></span></p>
-        <button type="button" class="button copy-citation" hidden>Copy citation</button>
-      </section>
-    </div>
-
-    <div class="card graph-cell" tabindex="0" role="region" aria-label="Graph">
-      {{ e.graph }}
-    </div>
+  <h2 class="entity-title">Entity information</h2>
+  <div class="entity-main-info">
+    {% if e.entity.label %}
+    <p>
+      <strong>Label:</strong>
+      {{ e.entity.label }}
+    </p>
+    {% endif %}
+    <p>
+      <strong>Class:</strong>
+      {% for type, type_label in e.types %}
+      <a href="{{ base_url }}entities.html?type={{ type | urlencode }}" title="All entities of type {{ type }}">{{ type_label }}</a>
+      <a href="{{ type }}" target="_blank" rel="noopener" aria-label="Definition of {{ type_label }}"><svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
+      {% endfor %}
+    </p>
   </div>
+
+  {% if e.property_object_pairs %}
+  <section class="card">
+    <h3>Is subject of</h3>
+    <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Is subject of">
+      <table class="card-table-content">
+        <thead>
+          <tr><th scope="col">Subject</th><th scope="col">Property</th><th scope="col">Object</th></tr>
+        </thead>
+        <tbody>
+          {% for pair in e.property_object_pairs %}
+          <tr>
+            <td><abbr title="{{ entity.uri }}">This</abbr></td>
+            <td><a href="{{ pair.property_uri }}" target="_blank" rel="noopener">{{ pair.property_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a></td>
+            <td>
+            {% if pair.is_literal %}
+            {{ pair.value }}
+            {% else %}
+            {% if pair.is_internal %}
+            <a href="{{ pair.internal_href }}">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg></a>
+            {% else %}
+            <a href="{{ pair.value }}" target="_blank" rel="noopener">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
+            {% endif %}
+            {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if entity.subject_triple_count > max_rows %}
+    <p class="note">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.subject_triple_count) }} statements. The data formats below hold all of them.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if e.subject_property_pairs %}
+  <section class="card">
+    <h3>Is object of</h3>
+    <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Is object of">
+      <table class="card-table-content">
+        <thead>
+          <tr><th scope="col">Subject</th><th scope="col">Property</th><th scope="col">Object</th></tr>
+        </thead>
+        <tbody>
+          {% for pair in e.subject_property_pairs %}
+          <tr>
+            <td>
+            {% if pair.is_internal %}
+            <a href="{{ pair.internal_href }}">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-arrow-forward-circle-outline"/></svg></a>
+            {% else %}
+            <a href="{{ pair.value }}" target="_blank" rel="noopener">{{ pair.value_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a>
+            {% endif %}
+            </td>
+            <td><a href="{{ pair.property_uri }}" target="_blank" rel="noopener">{{ pair.property_label }} <svg class="ionicon" aria-hidden="true" focusable="false"><use href="#i-open-outline"/></svg></a></td>
+            <td><abbr title="{{ entity.uri }}">This</abbr></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if entity.object_triple_count > max_rows %}
+    <p class="note">Showing the first {{ "{:,}".format(max_rows) }} of {{ "{:,}".format(entity.object_triple_count) }} statements. The data formats below hold all of them.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Data formats</h2>
+    <p class="downloads">
+      <a class="download" href="{{ shard_file }}.ttl">Turtle</a>
+      <a class="download" href="{{ shard_file }}.nt">N-Triples</a>
+      <a class="download" href="{{ shard_file }}.jsonld">JSON-LD</a>
+      <a class="download" href="{{ shard_file }}.xml">RDF/XML</a>
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Cite this entity</h2>
+    <p class="citation">{{ e.citation }} <a href="{{ entity.uri }}">{{ entity.uri }}</a><span class="accessed"></span></p>
+    <button type="button" class="button copy-citation" hidden>Copy citation</button>
+  </section>
+
+  <section class="card graph-cell" tabindex="0" role="region" aria-label="Graph">
+    {{ e.graph }}
+  </section>
 
   </article>
   {% endfor %}
